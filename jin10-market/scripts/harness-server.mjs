@@ -42,7 +42,8 @@ window.zcode = {
   onResourceUpdated(cb) { this._res.push(cb); return () => {}; },
   subscribeResource() { return Promise.resolve(); },
   setWidgetState(s) { this.widgetState = s; return Promise.resolve(); },
-  sendFollowUpMessage(m) { parent.postMessage({ type: "followup", message: m }, "*"); return Promise.resolve(); },
+  // 真实宿主里视图没有 ui/message 通道，这里故意让 sendFollowUpMessage 失败，避免测试台掩盖问题
+  sendFollowUpMessage() { return Promise.reject(new Error("ui/message not supported")); },
   openExternal({ href }) { parent.postMessage({ type: "open", href }, "*"); },
 };
 window.__theme = (t) => { window.zcode.hostContext.theme = t; window.zcode._subs.forEach((cb) => cb(window.zcode.hostContext)); };
@@ -59,6 +60,28 @@ const page = (q) => {
   let view = readFileSync(join(root, "view", "market.html"), "utf8");   // 每次请求重读，改完刷新即可
   // 设置页在真实启动时会被跳过（不持久化），测试台允许直接进入
   if (q.get("tab") === "settings") view = view.replace('go(S.tab === "settings" ? "quotes" : S.tab)', "go(S.tab)");
+  if (q.get("click")) {
+    // 点击探针：等数据就绪后点第一个「让 AI 解读」，看 toast 与请求内容
+    view = view.replace("</body>", `<pre id="probe" style="font:11px monospace;white-space:pre-wrap;padding:8px"></pre>
+<script>
+setTimeout(function () {
+  var log = [];
+  var origFetch = window.fetch;
+  window.fetch = function (u, o) {
+    try { log.push("tool=" + JSON.parse(o.body).name); } catch (e) {}
+    return origFetch.apply(this, arguments);
+  };
+  var sel = new URLSearchParams(location.search).get("sel") || "#ask";
+  var btn = document.querySelector(sel);
+  if (!btn) { document.getElementById("probe").textContent = "CLICK 找不到按钮"; return; }
+  btn.click();
+  setTimeout(function () {
+    var toastEl = document.querySelector("#toast");
+    document.getElementById("probe").textContent = "CLICK " + (toastEl ? toastEl.textContent : "-") + " || " + log.join(",");
+  }, 1200);
+}, 6000);
+</script></body>`);
+  }
   if (q.get("cycle") === "1") {
     // 反复切页签，验证每次回到某页时列表都被重新填充（回归：切几次后列表变空）
     view = view.replace("</body>", `<pre id="probe" style="font:11px monospace;white-space:pre-wrap;padding:8px"></pre>
@@ -140,7 +163,10 @@ createServer(async (req, res) => {
     for await (const c of req) body += c;
     const { name, args } = JSON.parse(body);
     try {
-      const result = await core.tools[name].run(args ?? {});
+      // ask_ai 由扩展侧实现（workbench.startDraft），这里模拟成「填入输入框」
+      const result = name === "ask_ai"
+        ? { ok: true, echoed: String(args?.prompt ?? "").slice(0, 40) }
+        : await core.tools[name].run(args ?? {});
       res.setHeader("Content-Type", "application/json");
       res.end(JSON.stringify({ result }));
     } catch (e) { res.end(JSON.stringify({ error: e.message })); }

@@ -50,7 +50,25 @@ async function activate(ctx) {
         views.add(view); core.setActive(true);
         view.onDidClose(() => { views.delete(view); core.setActive(views.size > 0); });
       },
-      tools: core.tools,
+      tools: {
+        ...core.tools,
+        // 视图里没有 ui/message 通道（sendFollowUpMessage 必失败），
+        // 改由扩展侧 workbench.startDraft 把提示词填进对话输入框
+        ask_ai: {
+          description: "把一段提示词送进当前对话输入框（视图「让 AI 解读」用）",
+          inputSchema: { type: "object", properties: { prompt: { type: "string" } }, required: ["prompt"] },
+          async run({ prompt } = {}) {
+            const text = String(prompt ?? "").trim();
+            if (!text) return { ok: false, error: "内容为空" };
+            try {
+              await ctx.workbench.startDraft({ text });
+              return { ok: true };
+            } catch (e) {
+              return { ok: false, error: e?.message ?? String(e) };
+            }
+          },
+        },
+      },
       resources: {
         [STATE_URI]: { mimeType: "application/json", read: async () => JSON.stringify({ at: core.state.quotesAt }) },
       },

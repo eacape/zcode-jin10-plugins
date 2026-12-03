@@ -165,9 +165,10 @@
   .ev > * { min-width: 0; }   /* 网格项默认 min-width:auto，单行内容会撑破列宽 */
   .ev + .ev { border-top: 1px solid rgba(255, 255, 255, .04); }
   html[data-theme="light"] .ev + .ev { border-top-color: var(--border); }
-  .ev.compact { grid-template-columns: 34px 42px minmax(0, 1fr); }
+  .ev.compact { grid-template-columns: 34px 42px minmax(0, 1fr) 20px; }
   .ev.compact .body { grid-column: 3; min-width: 0; }
   .ev.compact .v { margin-top: 1px; }
+  .ev.compact .ev-ask { grid-column: 4; align-self: start; }
   .ev .t { font-family: var(--font-num); font-size: 9.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
   .ev.soon .t { color: var(--accent); font-weight: 600; }
   .ev .title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); }
@@ -179,6 +180,11 @@
   .tag.down { color: var(--down); background: color-mix(in srgb, var(--down) 13%, transparent); }
   .tag.mute { color: var(--muted); background: var(--surface-2); }
   .ev .tag { justify-self: end; }
+  .ev .ev-ask { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 4px;
+    color: var(--faint); opacity: .4; transition: opacity .15s, color .15s, background .15s; }
+  .ev:hover .ev-ask, .ev:focus-within .ev-ask { opacity: 1; }
+  .ev .ev-ask:hover { background: var(--surface-2); color: var(--accent); opacity: 1; }
+  @media (hover: none) { .ev .ev-ask { opacity: 1; } }
 
   /* 日历 */
   .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-bottom: 9px; }
@@ -187,7 +193,7 @@
     padding: 10px 0 5px; background: var(--bg); font-size: 12px; font-weight: 650; }
   .day small { font-weight: 400; color: var(--muted); font-size: 10.5px; }
   .cal { padding: 1px 0 4px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); }
-  .cal .ev { grid-template-columns: 34px 42px minmax(0, 1fr) auto auto; padding: 6px 13px; }
+  .cal .ev { grid-template-columns: 34px 42px minmax(0, 1fr) auto auto auto; padding: 6px 13px; }
   /* 窄屏：时间 + 标题一行，数值与标签换行，避免标题被挤成省略号 */
   @media (max-width: 560px) {
     .cal .ev { grid-template-columns: 38px minmax(0, 1fr) auto; row-gap: 3px; padding: 7px 11px; }
@@ -197,6 +203,11 @@
     .cal .ev .v { grid-row: 2; grid-column: 2; }
     .cal .ev .v span:last-child { display: none; }
     .cal .ev > .tag { grid-row: 2; grid-column: 3; justify-self: end; align-self: start; }
+    /* AI 按钮排在标签左侧，避免和第 3 列冲突 */
+    .cal .ev > .ev-ask { grid-row: 1; grid-column: 2; justify-self: end; align-self: center; margin-right: 2px; opacity: .4; }
+    .cal .ev .title { padding-right: 22px; }   /* 给按钮留位，标题不被压住 */
+    .cal .ev .stars { display: none; }         /* 窄屏用标签表达重要性，星级让位 */
+    @media (max-width: 560px) { .cal .ev { grid-template-columns: 38px minmax(0, 1fr) auto; } }
     .tools .seg { flex-wrap: nowrap; }
   }
   #cal-list { max-width: 940px; }
@@ -218,6 +229,11 @@
   .fl.imp { box-shadow: inset 2px 0 0 var(--accent); padding-left: 9px; }
   .fl .t { font-family: var(--font-num); font-size: 9.5px; color: var(--faint); padding-top: 2px; }
   .fl .c { line-height: 1.58; color: color-mix(in srgb, var(--fg) 84%, var(--muted)); }
+  .fl .fa { display: flex; align-items: center; gap: 2px; opacity: .45; transition: opacity .15s; }
+  .fl:hover .fa, .fl:focus-within .fa { opacity: 1; }
+  .fl .ask { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 4px; color: var(--faint); }
+  .fl .ask:hover { background: var(--surface-2); color: var(--accent); }
+  @media (hover: none) { .fl .fa { opacity: 1; } }   /* 触屏没有 hover，直接显示 */
   .fl.imp .c { color: var(--fg); }
   .fl.fresh { animation: fresh 2.4s ease-out; }
   @keyframes fresh { from { background: color-mix(in srgb, var(--accent) 14%, transparent); } to { background: transparent; } }
@@ -298,7 +314,8 @@
     search: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
     x: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
     ext: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M7 7h10v10"/></svg>',
-    ai: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>'
+    ai: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>',
+    spark: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>'
   };
 
   // ---------- 状态 ----------
@@ -634,9 +651,22 @@
       (released && opts.compact ? "" : '<span>前值 ' + esc(e.previous == null ? "--" : e.previous) + "</span>");
     var head = '<span class="t num">' + esc(e.time.slice(11)) + '</span><span class="stars">' + stars(e.star) + "</span>";
     var title = '<span class="title" title="' + esc(e.title) + '">' + esc(e.title) + "</span>";
-    if (opts.compact) return '<div class="ev compact' + (soon ? " soon" : "") + '">' + head + '<div class="body">' + title + '<div class="v">' + vals + "</div></div></div>";
+    var key = esc(e.time + "|" + e.title).slice(0, 48);
+    var ask = '<button class="ask ev-ask" data-k="' + key + '" title="让 AI 解读这条数据">' + ICON.spark + "</button>";
+    if (opts.compact) return '<div class="ev compact' + (soon ? " soon" : "") + '">' + head + '<div class="body">' + title + '<div class="v">' + vals + "</div></div>" + ask + "</div>";
     var tag = opts.tag ? '<span class="tag ' + (e.impact === "利多" ? "up" : e.impact === "利空" ? "down" : "mute") + '">' + esc(released ? e.impact : "待公布") + "</span>" : "";
-    return '<div class="ev' + (soon ? " soon" : "") + '">' + head + title + '<div class="v">' + vals + "</div>" + tag + "</div>";
+    return '<div class="ev' + (soon ? " soon" : "") + '">' + head + title + '<div class="v">' + vals + "</div>" + tag + ask + "</div>";
+  }
+  // 日历行的 AI 解读按钮（侧栏 compact 行与日历页共用）
+  function bindEventAsk(root) {
+    var events = (D.cal && D.cal.events) || [];
+    $$(root + " .ev-ask").forEach(function (b) {
+      b.onclick = function (ev) {
+        ev.stopPropagation();
+        var e = events.find(function (x) { return esc(x.time + "|" + x.title).slice(0, 48) === b.dataset.k; });
+        if (e) askEvent(e);
+      };
+    });
   }
   // 日历能力是否被熔断（行情额度用尽不影响日历）
   function calQuota() { return !!(D.snap && D.snap.quota && (D.snap.quota.caps || ["calendar"]).indexOf("calendar") >= 0); }
@@ -654,6 +684,7 @@
     $("#today").innerHTML = !D.cal ? '<div class="cd">' + (calQuota() ? "jin10 日历额度用尽" : "加载中…") + "</div>"
       : rows.length ? rows.map(function (e) { return eventRow(e, { compact: true }); }).join("")
       : '<div class="cd">' + (calQuota() ? "jin10 日历额度用尽" : "今天没有 ★★★ 以上数据") + "</div>";
+    bindEventAsk("#today");
   }
 
   function quotesPane() {
@@ -687,6 +718,15 @@
     ro.observe($("#plot"));
     renderTicker(); renderChartHead(); draw(); renderSide(); renderQuoteFlash();
   }
+  // 把提示词送进对话输入框：视图没有 ui/message 通道，交给扩展侧 workbench.startDraft
+  async function askDraft(prompt) {
+    var r = await call("ask_ai", { prompt: prompt }, "ask").catch(function (e) { return { ok: false, error: e && e.message ? e.message : String(e) }; });
+    if (r && r.ok) { toast("已填入对话输入框，回车发送"); return true; }
+    if (!r || r.error) { toast("无法填入对话：" + ((r && r.error) || "未知错误")); return false; }
+    if (r === null) return false;
+    toast("无法填入对话");
+    return false;
+  }
   async function askAI() {
     var q = quoteOf(S.selected), bars = (D.chart && D.chart.bars) || [];
     var lo = bars.length ? Math.min.apply(null, bars.map(function (b) { return b.l; })) : null;
@@ -694,10 +734,24 @@
     var prompt = "请基于金十数据解读 " + nameOf(q) + "（" + q.code + "）的短线走势：现价 " + num(q.price, q.decimals) +
       "，日内 " + (q.change > 0 ? "+" : "") + num(q.change, q.decimals) + "（" + pct(q.changePercent) + "），近 " + S.minutes + " 分钟区间 " + num(lo, q.decimals) + "–" + num(hi, q.decimals) +
       "。请结合最新相关快讯与未来 24 小时内的重磅财经数据（星级≥4），指出需要关注的价位和风险点。";
-    try {
-      await z.sendFollowUpMessage({ prompt: prompt, structuredContent: { source: "jin10-market", code: q.code, price: q.price, changePercent: q.changePercent, minutes: S.minutes } });
-      toast("已发送到当前对话");
-    } catch (e) { toast("当前视图无法发送到对话"); }
+    await askDraft(prompt);
+  }
+  // 日历事件解读
+  function askEvent(e) {
+    var released = e.actual != null;
+    var prompt = "请解读这条财经数据对市场的影响：" + e.title + "（" + e.time + "）" +
+      (released ? "，公布值 " + e.actual : "，尚未公布") +
+      (e.consensus != null ? "，预期 " + e.consensus : "") +
+      (e.previous != null ? "，前值 " + e.previous : "") +
+      (e.impact ? "，影响判定 " + e.impact : "") +
+      "。请说明它为什么重要、通常如何传导到黄金/美元/原油，以及未来 24 小时内还需要关注哪些相关数据。";
+    return askDraft(prompt);
+  }
+  // 快讯解读
+  function askFlash(x) {
+    var prompt = "请解读这条快讯并说明对市场的影响：" + x.content + "（" + hm(x.time) + "）" +
+      "。请指出它影响哪些资产（黄金/美元/原油/股指）、影响方向与力度，以及是否值得持续跟踪。";
+    return askDraft(prompt);
   }
 
   // ---------- 日历 ----------
@@ -725,7 +779,7 @@
       html += eventRow(e, { tag: true });
     }
     var sig = rows.map(function (e) { return e.time + e.actual; }).join("|") + "#" + S.calScope + S.calStar + !!(D.snap && D.snap.hasJin10) + !!D.cal;
-    if (sig === calSig && list.childElementCount) { renderCalNext(); return; }
+    if (sig === calSig && list.childElementCount) { bindEventAsk("#cal-list"); renderCalNext(); return; }
     calSig = sig;
     var scopeName = { today: "今天", tomorrow: "明天", week: "本周" }[S.calScope];
     var quota = calQuota();
@@ -733,6 +787,7 @@
       : quota && !rows.length ? '<div class="empty">jin10 今日额度用尽，日历没有缓存可用，' + (D.snap.quota.until ? new Date(D.snap.quota.until).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }) : "明日 0 点") + ' 恢复</div>'
       : !D.cal ? '<div class="empty">加载中…</div>'
       : html ? '<div class="cal">' + html + "</div>" : '<div class="empty">' + scopeName + "没有符合条件的数据</div>";
+    bindEventAsk("#cal-list");
     renderCalNext();
   }
   function renderCalNext() {
@@ -766,12 +821,24 @@
   function flashRow(x, seen) {
     var key = x.time + x.content, isNew = seen && !knownFlash[key];
     knownFlash[key] = 1;
-    return '<div class="fl' + (x.important ? " imp" : "") + (isNew ? " fresh" : "") + '"><span class="t num">' + hm(x.time) + '</span><span class="c">' + esc(x.content) + "</span>" +
-      (x.url ? '<a class="icon" data-url="' + esc(x.url) + '" title="在浏览器中打开">' + ICON.ext + "</a>" : "") + "</div>";
+    return '<div class="fl' + (x.important ? " imp" : "") + (isNew ? " fresh" : "") + '" data-k="' + esc(x.time + "|" + x.content).slice(0, 40) + '"><span class="t num">' + hm(x.time) + '</span><span class="c">' + esc(x.content) + "</span>" +
+      '<span class="fa">' +
+      '<button class="ask" title="让 AI 解读这条快讯">' + ICON.spark + "</button>" +
+      (x.url ? '<a class="icon" data-url="' + esc(x.url) + '" title="在浏览器中打开">' + ICON.ext + "</a>" : "") +
+      "</span></div>";
   }
   function bindFlashLinks(root) {
     $$(root + " a[data-url]").forEach(function (a) {
       a.onclick = function () { if (z.openExternal) z.openExternal({ href: a.dataset.url }); };
+    });
+    // 每条快讯的 AI 解读：从当前列表数据里按内容回查
+    $$(root + " .fl .ask").forEach(function (b) {
+      b.onclick = function (ev) {
+        ev.stopPropagation();
+        var row = b.closest(".fl"), key = row && row.dataset.k;
+        var item = ((D.flash && D.flash.items) || []).find(function (x) { return esc(x.time + "|" + x.content).slice(0, 40) === key; });
+        if (item) askFlash(item);
+      };
     });
   }
   // 行情页「最新快讯」卡：只取最近几条，不带搜索与筛选

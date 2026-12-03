@@ -35,6 +35,8 @@ function makeCtx(values) {
       open: async (id, scope) => { rec.opened.push([id, scope]); },
     },
     commands: { register: (id, fn) => { rec.commands[id] = fn; return { dispose() {} }; } },
+    // 视图「让 AI 解读」走这里（视图没有 ui/message 通道）
+    workbench: { startDraft: async ({ text }) => { rec.drafts = rec.drafts || []; rec.drafts.push(text); } },
   };
   // 模拟一个打开的视图
   ctx.openView = (id) => {
@@ -59,8 +61,14 @@ const lastNav = (rec) => rec.slots.filter((s) => s.id === "nav").at(-1);
   ok("插槽作用域为 app", chip.scope === "app" && nav.scope === "app");
   ok("导航：tooltip 为摘要、badge 为数字或 null", (nav.patch.tooltip.includes("黄金") || nav.patch.tooltip.includes("XAUUSD") || nav.patch.tooltip === "金十行情") && (nav.patch.badge === null || typeof nav.patch.badge === "number"), `badge=${nav.patch.badge}`);
   ok("注册两个视图 + 一个命令", Object.keys(rec.views).sort().join() === "market,market-side" && typeof rec.commands["open-market"] === "function");
-  ok("视图入口与工具", rec.views.market.entry === "./view/market.html" && Object.keys(rec.views.market.tools).sort().join() === "calendar,chart,flash,settings_get,settings_set,snapshot,timeline");
+  ok("视图入口与工具", rec.views.market.entry === "./view/market.html" && Object.keys(rec.views.market.tools).sort().join() === "ask_ai,calendar,chart,flash,settings_get,settings_set,snapshot,timeline");
   ok("视图资源可读", typeof await rec.views.market.resources["ui://jin10-market/state"].read() === "string");
+  {
+    const a = await rec.views.market.tools.ask_ai.run({ prompt: "解读一下当前走势" });
+    ok("ask_ai：提示词填入对话输入框", a.ok === true && (rec.drafts || []).includes("解读一下当前走势"), (rec.drafts || []).length + " 条");
+    const b = await rec.views.market.tools.ask_ai.run({ prompt: "   " });
+    ok("ask_ai：空内容被拒", b.ok === false && !!b.error);
+  }
 
   const t = rec.views["market-side"].tools;
   const view = ctx.openView("market-side");
