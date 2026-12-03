@@ -490,9 +490,11 @@
     var cs = getComputedStyle(document.documentElement);
     var C = { fg: cs.getPropertyValue("--fg").trim(), muted: cs.getPropertyValue("--muted").trim(), border: cs.getPropertyValue("--border").trim(), bg: cs.getPropertyValue("--bg").trim() };
     var FONT = '-apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
-    var up = bars[bars.length - 1].c >= bars[0].c;
+    // 走势线颜色跟页头一致：按相对昨收涨跌，而不是区间首尾（否则今日涨、近一小时回落时会画出矛盾的绿线）
+    var q0 = quoteOf(S.selected);
+    var up = q0.change != null ? q0.change >= 0 : bars[bars.length - 1].c >= bars[0].c;
     var line = cs.getPropertyValue(up ? "--up" : "--down").trim();
-    var q = quoteOf(S.selected), d = q.decimals == null ? 2 : Math.min(q.decimals, 4);
+    var q = q0, d = q.decimals == null ? 2 : Math.min(q.decimals, 4);
     var padL = 6, padR = 64, padT = 22, padB = 24;
     var W = box.width - padL - padR, H = box.height - padT - padB;
     var t0 = bars[0].t, t1 = bars[bars.length - 1].t;
