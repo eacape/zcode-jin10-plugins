@@ -1,16 +1,22 @@
 // 扩展核心：行情缓存、状态位文案与视图工具。与宿主解耦，便于测试
 import {
   createJin10, compactQuote, compactEvent, compactFlash, fmtPrice,
-  CODES, DEFAULT_WATCHLIST, SHORT, nameOf,
+  CODES, DEFAULT_WATCHLIST, SHORT, nameOf, isQuotaError,
 } from "../shared/jin10.mjs";
 
 export const STATE_URI = "ui://jin10-market/state";
-const CALENDAR_TTL = 5 * 60_000;
-const FLASH_TTL = 60_000;
-const CHART_TTL = 20_000;
-const SPARK_TTL = 120_000;
+const CALENDAR_TTL = 10 * 60_000;   // 日历一天不变几次，10 分钟够了
+const FLASH_TTL = 90_000;           // 快讯 90 秒
+const CHART_TTL = 45_000;           // 分时图 45 秒（打开时手动刷新也行）
+const SPARK_TTL = 10 * 60_000;      // 迷你走势 10 分钟
+const CHIPS_TTL = 5 * 60_000;       // 非芯片品种 5 分钟
 const MAX_WATCH = 12;
 export const RANGES = [60, 120, 240];
+
+// 北京时间 0 点的毫秒数（jin10 的每日额度按它重置）
+export function nextBjMidnight(now = Date.now()) {
+  return Math.floor((now + 8 * 3600e3) / 86400e3) * 86400e3 - 8 * 3600e3 + 86400e3;
+}
 
 export function parseCodes(s) {
   const list = Array.isArray(s) ? s : String(s ?? "").split(/[\s,，]+/);
@@ -70,6 +76,16 @@ export function createCore(deps) {
   let active = false;        // 是否有打开的视图，决定要不要拉快讯与走势
   let timer = null, busy = false, stopped = false;
   let lastChip = "", lastNav = "", lastBadge = undefined;
+  // 每日额度熔断：额度用尽后停止一切上游调用，北京时间 0 点自动恢复
+  let quota = { hit: false, until: 0 };
+  const quotaActive = () => quota.hit && Date.now() < quota.until;
+
+  function markQuota(msg) {
+    quota = { hit: true, until: nextBjMidnight() };
+    st.error = String(msg).startsWith("MCP error") ? "今日 jin10 调用次数已达上限，明天 0 点（北京时间）自动恢复；也可在金十开放平台升级额度" : String(msg);
+    log("quota exhausted, circuit open until", new Date(quota.until).toISOString());
+    emit();
+  }
 
   // 把当前状态投影成插槽补丁；每次刷新都通知监听者（视图据此重新拉数据）
   function emit() {
@@ -77,6 +93,8 @@ export function createCore(deps) {
     let text, tooltip;
     if (!settings.api_key) {
       text = "行情 未配置 Key"; tooltip = "点击打开面板，填写 jin10 API Key";
+    } else if (quotaActive() && !chipQ) {
+      text = "行情 今日额度已用完"; tooltip = (st.error || "明日 0 点自动恢复").slice(0, 200);
     } else if (!chipQ) {
       const badKey = /api key|API Key/i.test(st.error);
       text = `行情 ${badKey ? "Key 无效" : "暂不可用"}`; tooltip = (st.error || "正在获取行情").slice(0, 200);
@@ -103,6 +121,7 @@ export function createCore(deps) {
     };
     if (key !== settings.api_key) {
       jin10.reset(); jin10 = createJin10({ apiKey: key });
+      quota = { hit: false, until: 0 };          // 换 Key 后熔断重置（mock key 不受额度限制）
       st.quotes.clear(); st.quotesAt = 0; st.error = ""; st.calendar = []; st.calendarAt = 0;
       st.flash = []; st.flashAt = 0; st.chart.clear(); st.sparks.clear();
     } else if (next.watchlist.join() !== settings.watchlist.join()) {
@@ -118,37 +137,54 @@ export function createCore(deps) {
 
   function schedule() {
     clearTimeout(timer);
-    if (!stopped) { timer = setTimeout(tick, settings.refresh_sec * 1000); timer.unref?.(); }
+    if (stopped) return;
+    // 熔断期间降到 2 分钟一次（只为观察恢复时机，不发生任何上游调用）
+    const ms = quotaActive() ? 120_000 : settings.refresh_sec * 1000;
+    timer = setTimeout(tick, ms); timer.unref?.();
   }
 
-  // 一次刷新：行情 → 芯片；日历 → 角标；视图打开时再拉走势与快讯
+  // 一次刷新：芯片品种高频；其余自选 5 分钟一次；日历/快讯/走势按各自 TTL
   async function tick() {
     if (busy || stopped) return schedule();
     busy = true;
     try {
+      if (quotaActive()) { emit(); return; }   // 熔断中：不发任何请求
       await refreshQuotes();
       if (settings.api_key) {
+        if (quotaActive()) return;             // 本轮触发熔断就到此为止
         if (Date.now() - st.calendarAt > CALENDAR_TTL) await refreshCalendar().catch(noop);
         if (active) {
-          await ensureSparks().catch(noop);
           if (Date.now() - st.flashAt > FLASH_TTL) await refreshFlash().catch(noop);
+          await ensureSparks().catch(noop);
         }
       }
     } catch (e) {
-      st.error = e.message;
-      emit();
+      if (isQuotaError(e.message)) markQuota(e.message);
+      else { st.error = e.message; emit(); }
     } finally { busy = false; }
     schedule();
   }
 
+  // 芯片品种：每次 tick 都刷新（用户眼睛盯着的价格）
+  // 其余自选：距上次成功超过 CHIPS_TTL 才刷新（省额度）
   async function refreshQuotes() {
     if (!settings.api_key) { st.error = "未配置 API Key"; emit(); return; }
-    const list = settings.watchlist.includes(settings.chip) ? settings.watchlist : [...settings.watchlist, settings.chip];
-    const rows = await Promise.all(list.map((code) =>
-      jin10.quote(code).then(compactQuote).catch((e) => ({ code, error: e.message }))));
+    const all = settings.watchlist.includes(settings.chip) ? settings.watchlist : [...settings.watchlist, settings.chip];
+    const stale = all.filter((code) => {
+      if (code === settings.chip) return true;
+      const q = st.quotes.get(code);
+      return !q || Date.now() - q.at > CHIPS_TTL;
+    });
+    if (!stale.length) { emit(); return; }
+    const rows = await Promise.all(stale.map((code) =>
+      jin10.quote(code).then((q) => ({ ...compactQuote(q), at: Date.now() })).catch((e) => ({ code, error: e.message }))));
     let first = "";
     for (const r of rows) {
-      if (r.error) { first ||= r.error; st.quotes.delete(r.code); } else st.quotes.set(r.code, r);
+      if (r.error) {
+        first ||= r.error;
+        if (isQuotaError(r.error)) { markQuota(r.error); return; }
+        st.quotes.delete(r.code);
+      } else st.quotes.set(r.code, r);
     }
     st.error = first; st.quotesAt = Date.now();
     emit();
@@ -160,9 +196,18 @@ export function createCore(deps) {
     emit();
   }
 
+  // 把上游错误翻译成熔断标记（额度类）或普通错误
+  function noteError(where, e) {
+    if (isQuotaError(e.message)) { markQuota(e.message); return; }
+    st.error = `${where}: ${e.message}`;
+    emit();
+  }
+
   async function refreshFlash(more = false) {
     const cursor = more ? st.flashCursor : null;
-    const data = await jin10.flash(cursor);
+    let data;
+    try { data = await jin10.flash(cursor); }
+    catch (e) { return noteError("flash", e); }
     const items = (data.items ?? []).map(compactFlash);
     const seen = new Set(st.flash.map((f) => f.time + f.content));
     if (!more) { st.flash = []; seen.clear(); }
@@ -180,7 +225,9 @@ export function createCore(deps) {
     const bars = new Map();
     let cursor = Math.floor(Date.now() / 1000);
     for (let p = 0; p < pages; p++) {
-      const k = await jin10.kline(code, 100, cursor);
+      let k;
+      try { k = await jin10.kline(code, 100, cursor); }
+      catch (e) { noteError("chart", e); break; }
       const list = k.klines ?? [];
       for (const b of list) bars.set(b.time, { t: b.time, o: +b.open, h: +b.high, l: +b.low, c: +b.close, v: +b.volume });
       if (!list.length) break;
@@ -188,6 +235,7 @@ export function createCore(deps) {
       if (oldest >= cursor) break; // 无进展
       cursor = oldest - 60;
     }
+    if (quotaActive()) return st.chart.get(code) ?? { bars: [], pages: 0, at: 0 };
     const entry = { bars: [...bars.values()].sort((a, b) => a.t - b.t), pages, at: Date.now() };
     st.chart.set(code, entry);
     return entry;
@@ -195,11 +243,12 @@ export function createCore(deps) {
 
   async function ensureSparks() {
     await Promise.all(settings.watchlist.map(async (code) => {
+      if (quotaActive()) return;
       const hit = st.sparks.get(code);
       if (hit && Date.now() - hit.at < SPARK_TTL) return;
       const chart = st.chart.get(code);
       if (chart && Date.now() - chart.at < SPARK_TTL) { st.sparks.set(code, { closes: chart.bars.slice(-60).map((b) => b.c), at: chart.at }); return; }
-      const k = await jin10.kline(code, 60).catch(() => null);
+      const k = await jin10.kline(code, 60).catch((e) => { noteError("spark", e); return null; });
       if (k) st.sparks.set(code, { closes: (k.klines ?? []).map((b) => +b.close).filter(Number.isFinite).reverse(), at: Date.now() });
     }));
   }
@@ -225,7 +274,11 @@ export function createCore(deps) {
           ...(st.quotes.get(code) ?? { code, name: nameOf(code), pending: true }),
           spark: st.sparks.get(code)?.closes ?? null,
         }));
-        return { at: st.quotesAt, error: st.error, hasKey: hasKey(), chip: settings.chip, refresh_sec: settings.refresh_sec, quotes };
+        return {
+          at: st.quotesAt, error: st.error, hasKey: hasKey(), chip: settings.chip,
+          refresh_sec: settings.refresh_sec, quotes,
+          quota: quotaActive() ? { until: quota.until, message: st.error } : null,
+        };
       },
     },
     chart: {

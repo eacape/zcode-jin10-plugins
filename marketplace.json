@@ -4,7 +4,7 @@
     {
       "name": "jin10-market",
       "source": "./jin10-market",
-      "version": "0.2.2",
+      "version": "0.3.0",
       "description": "金十行情常驻状态位：输入框工具栏实时显示金价等自选品种，悬停看摘要，点击打开行情面板（分时图、财经日历、快讯）。首次使用需到 mcp.jin10.com/app 申请 Token。",
       "displayName": "金十行情",
       "displayName_i18n": {

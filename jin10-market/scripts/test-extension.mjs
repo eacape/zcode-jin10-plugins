@@ -49,7 +49,7 @@ const lastNav = (rec) => rec.slots.filter((s) => s.id === "nav").at(-1);
 
 // ---------- 场景 1：正常配置 ----------
 {
-  const { ctx, rec } = makeCtx({ api_key: KEY, watchlist: "XAUUSD,XAGUSD,USOIL", chip: "XAUUSD", refresh_sec: 30 });
+  const { ctx, rec } = makeCtx({ api_key: "sk-mock-normal", watchlist: "XAUUSD,XAGUSD,USOIL", chip: "XAUUSD", refresh_sec: 30 });
   await activate(ctx);
   await waitForChip(rec);
   const chip = lastChip(rec), nav = lastNav(rec);
@@ -57,7 +57,7 @@ const lastNav = (rec) => rec.slots.filter((s) => s.id === "nav").at(-1);
   ok("芯片：文案长度 ≤ 40", chip.patch.text.length <= 40, `${chip.patch.text.length} 字`);
   ok("芯片：tooltip 含高低与其余自选 ≤ 200", /高[\d.]+ 低[\d.]+/.test(chip.patch.tooltip) && chip.patch.tooltip.includes("银") && chip.patch.tooltip.length <= 200, chip.patch.tooltip);
   ok("插槽作用域为 app", chip.scope === "app" && nav.scope === "app");
-  ok("导航：tooltip 为摘要、badge 为数字或 null", (nav.patch.tooltip.includes("现货黄金") || nav.patch.tooltip === "金十行情") && (nav.patch.badge === null || typeof nav.patch.badge === "number"), `badge=${nav.patch.badge}`);
+  ok("导航：tooltip 为摘要、badge 为数字或 null", (nav.patch.tooltip.includes("黄金") || nav.patch.tooltip.includes("XAUUSD") || nav.patch.tooltip === "金十行情") && (nav.patch.badge === null || typeof nav.patch.badge === "number"), `badge=${nav.patch.badge}`);
   ok("注册两个视图 + 一个命令", Object.keys(rec.views).sort().join() === "market,market-side" && typeof rec.commands["open-market"] === "function");
   ok("视图入口与工具", rec.views.market.entry === "./view/market.html" && Object.keys(rec.views.market.tools).sort().join() === "calendar,chart,flash,settings_get,settings_set,snapshot");
   ok("视图资源可读", typeof await rec.views.market.resources["ui://jin10-market/state"].read() === "string");
@@ -115,11 +115,28 @@ const lastNav = (rec) => rec.slots.filter((s) => s.id === "nav").at(-1);
 
 // ---------- 场景 3：无效 Key ----------
 {
-  const { ctx, rec } = makeCtx({ api_key: "sk-invalid", chip: "XAUUSD", refresh_sec: 30 });
+  const { ctx, rec } = makeCtx({ api_key: "sk-mock-badkey", chip: "XAUUSD", refresh_sec: 30 });
   await activate(ctx);
-  await sleep(6000);
+  await sleep(1200);
   const chip = lastChip(rec);
   ok("无效 Key：芯片提示 Key 无效", chip?.patch.text === "行情 Key 无效", `${chip?.patch.text} | ${chip?.patch.tooltip.slice(0, 60)}`);
+
+  // ---------- 场景 4：额度熔断 ----------
+  {
+    const { ctx, rec } = makeCtx({ api_key: "sk-mock-quota", chip: "XAUUSD", refresh_sec: 30 });
+    await activate(ctx);
+    await sleep(1200);
+    const chip = lastChip(rec);
+    ok("额度用尽：芯片提示", chip?.patch.text === "行情 今日额度已用完", chip?.patch.text);
+    ok("额度用尽：tooltip 含恢复说明", /0 点/.test(chip?.patch.tooltip ?? ""), chip?.patch.tooltip.slice(0, 60));
+    const t4 = rec.views["market-side"].tools;
+    const snap = await t4.snapshot.run({});
+    ok("额度用尽：snapshot.quota 带恢复时间", !!snap.quota && snap.quota.until > Date.now(), snap.quota ? new Date(snap.quota.until).toLocaleString("zh-CN") : "null");
+    const before = rec.slots.length;
+    await sleep(1500);
+    ok("熔断期间不再发请求", rec.slots.length - before < 5, `slots 变化 ${rec.slots.length - before} 次`);
+    await deactivate();
+  }
   await deactivate();
 }
 

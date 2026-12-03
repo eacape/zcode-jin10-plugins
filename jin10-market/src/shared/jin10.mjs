@@ -41,8 +41,41 @@ export function nameOf(code) {
 // 面向用户的错误：friendly 标记让上层不再二次包装
 const fail = (message) => Object.assign(new Error(message), { friendly: true });
 
+// jin10 每日调用额度用尽的报错特征
+export const isQuotaError = (msg) => /上限|额度|调用次数/.test(String(msg));
+
+// ---------------------------------------------------------------
+// 离线 mock 客户端：开发/测试用，不消耗 jin10 每日额度。
+// 触发：环境变量 JIN10_MOCK=1，或 api_key 用特殊前缀：
+//   sk-mock-quota…  → 所有调用返回「额度用尽」（测熔断与提示）
+//   sk-mock-badkey… → 所有调用返回「Key 无效」（测错误提示）
+//   其他 sk-mock…   → 返回确定性的假数据（测界面与分页）
+// ---------------------------------------------------------------
+function createMockClient(apiKey) {
+  const mode = /quota/i.test(apiKey) ? "quota" : /badkey/i.test(apiKey) ? "badkey" : "ok";
+  const seed = (s) => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
+  const price = (code) => { const h = seed(code); const base = 10 + (h % 3000); return Number((base + (h % 100) / 100).toFixed(base > 500 ? 2 : 3)); };
+  const QUOTA = "MCP error -32000: 今日该工具调用次数已达上限，请明日再试";
+  // 统一返回 rejected promise（与真实客户端的异步失败行为一致，调用方的 .catch 才能接住）
+  const rej = (msg) => Promise.reject(fail(msg));
+  const guard = () => { if (mode === "quota") return rej(QUOTA); if (mode === "badkey") return rej("连接 jin10 失败：API Key 无效"); };
+  const now = () => Math.floor(Date.now() / 1000);
+  const bj = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 16).replace("T", " ");
+  return {
+    quote: (code) => { const g = guard(); if (g) return g; const p = price(code); const pct = Number((((seed(code + Math.floor(Date.now() / 6e4)) % 240) - 120) / 100).toFixed(2)); return Promise.resolve({ code, name: code, open: p, high: Number((p * 1.008).toFixed(4)), low: Number((p * 0.992).toFixed(4)), close: p, ups_price: (p * pct / 100).toFixed(2), ups_percent: pct.toFixed(2), volume: String(1000 + (seed(code) % 90000)), time: bj() }); },
+    // jin10 语义：time 是终点，往前取 count 根，降序
+    kline: (code, count = 100, time) => { const g = guard(); if (g) return g; const end = time ?? now(); const base = price(code); const klines = []; for (let i = 0; i < count; i++) { const t = end - i * 60; const o = base + (seed(t) % 40) / 10 - 2; const c = o + (seed(t + 7) % 24) / 10 - 1.2; klines.push({ time: t, open: o.toFixed(2), high: Math.max(o, c).toFixed(2), low: Math.min(o, c).toFixed(2), close: c.toFixed(2), volume: String(100 + (seed(t * 3) % 900)) }); } return Promise.resolve({ code, name: code, klines }); },
+    calendar: () => { const g = guard(); if (g) return g; const events = []; for (let d = -2; d <= 4; d++) { for (let h = 0; h < 13; h++) { const dayStr = new Date(Date.now() + d * 864e5).toISOString().slice(0, 10); const t = `${dayStr} ${String(h * 2 + 7).padStart(2, "0")}:30`; const past = new Date(t.replace(" ", "T") + ":00+08:00").getTime() < Date.now(); const star = (seed(dayStr + h) % 5) + 1; events.push({ pub_time: t, title: `模拟数据 ${dayStr.slice(5)} ${h} 时 · 星级${star}`, star, actual: past ? String((seed(t) % 900) / 10) : null, consensus: String((seed(t + 1) % 500) / 10), previous: String((seed(t + 2) % 500) / 10), affect_txt: past ? (seed(t + 3) % 2 ? "利多" : "利空") : "未公布" }); } } return Promise.resolve(events); },
+    flash: (cursor) => { const g = guard(); if (g) return g; const page = Number(cursor ?? 0); const items = []; for (let i = 0; i < 20; i++) { const n = page * 20 + i; items.push({ time: new Date(Date.now() - n * 9e5).toISOString(), content: `【模拟快讯 ${n}】这是一条用于离线测试的快讯内容。`, url: "" }); } return Promise.resolve({ items, next_cursor: page < 4 ? String(page + 1) : null, has_more: page < 4 }); },
+    searchFlash: (keyword) => { const g = guard(); if (g) return g; const items = []; for (let i = 0; i < 30; i++) items.push({ time: new Date(Date.now() - i * 12e5).toISOString(), content: `【模拟搜索】关于「${keyword}」的第 ${i + 1} 条快讯。`, url: "" }); return Promise.resolve({ items }); },
+    reset: () => {},
+    close: async () => {},
+  };
+}
+
 // 创建 jin10 客户端：懒连接，失败后重置以便下次重试
 export function createJin10({ apiKey, name = "jin10-market" }) {
+  if (process.env.JIN10_MOCK === "1" || /^sk-mock/.test(apiKey ?? "")) return createMockClient(apiKey ?? "");
   let client = null;
   let connecting = null;
 

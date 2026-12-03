@@ -270,14 +270,21 @@
   // ---------- 顶栏状态 ----------
   function renderLive() {
     var el = $("#live"), s = D.snap;
-    el.className = "live" + (!s || !s.hasKey ? "" : s.error ? " bad" : s.at ? " ok" : "");
-    $("span", el).textContent = !s ? "连接中" : !s.hasKey ? "未配置 Key" : s.error ? "连接失败" : s.at ? "更新 " + hms(s.at) : "加载中";
+    el.className = "live" + (!s || !s.hasKey ? "" : s.quota ? " bad" : s.error ? " bad" : s.at ? " ok" : "");
+    $("span", el).textContent = !s ? "连接中" : !s.hasKey ? "未配置 Key"
+      : s.quota ? "额度已用完" : s.error ? "连接失败"
+      : s.at ? "更新 " + hms(s.at) : "加载中";
   }
   function renderNotice() {
     var s = D.snap, html = "";
-    if (s && !s.hasKey) html = '<div class="notice"><span>尚未配置 jin10 API Key，行情、日历与快讯都不可用。</span><button data-go="settings">去设置</button></div>';
+    if (s && !s.hasKey) html = '<div class="notice"><span>尚未配置 jin10 API Key，行情、日历与快讯都不可用。Token 在 mcp.jin10.com/app 申请。</span><button data-go="settings">去设置</button></div>';
+    else if (s && s.quota) html = '<div class="notice"><span>今日 jin10 调用次数已达上限，' + new Date(s.quota.until).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }) + '（北京时间 0 点）自动恢复。已缓存的数据仍可查看。</span><button data-url="https://mcp.jin10.com/app/">升级额度</button></div>';
     else if (s && s.error) html = '<div class="notice"><span>' + esc(s.error) + '</span><button data-go="settings">去设置</button></div>';
     $("#notice").innerHTML = html;
+    // 额度提示的「升级额度」外链
+    $$('#notice [data-url]').forEach(function (b) {
+      b.onclick = function () { if (z.openExternal) z.openExternal({ href: b.dataset.url }); };
+    });
   }
 
   // ---------- 行情 ----------
@@ -670,7 +677,9 @@
     $("#main").innerHTML =
       '<section id="p-settings" class="set">' +
         '<article class="card"><h2>数据源</h2><div class="state"><span class="dot ' + (D.snap && D.snap.hasKey ? D.snap.error ? "bad" : "ok" : "") + '"></span><span>' +
-          (D.snap && D.snap.hasKey ? "已配置 " + esc(st.key_hint || "") : "尚未配置 jin10 API Key") + '</span></div>' +
+          (D.snap && D.snap.quota ? "今日额度已用完，缓存数据仍可查看"
+            : D.snap && D.snap.hasKey ? "已配置 " + esc(st.key_hint || "")
+            : "尚未配置 jin10 API Key") + '</span></div>' +
           '<div class="row"><input class="inp" id="key" type="password" placeholder="粘贴 Bearer Token（sk-…）" autocomplete="off"><button class="btn" id="key-save" disabled>保存</button></div>' +
           '<div class="row hint"><span class="cd">还没有 Token？到金十开放平台申请（需登录金十账号）</span><button class="link" id="get-token">mcp.jin10.com/app</button></div></article>' +
         '<article class="card"><h2>输入框状态位</h2><div class="row"><select class="inp" id="chip">' +

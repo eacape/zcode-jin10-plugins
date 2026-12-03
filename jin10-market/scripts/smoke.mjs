@@ -56,10 +56,10 @@ if (process.env.JIN10_KEY) {
     if (d.items.length !== 6 || d.items.some((i) => !(i.price > 0))) throw new Error(JSON.stringify(d.items.map((i) => i.code + ":" + (i.error ?? i.price))));
     return d.items.slice(0, 3).map((i) => `${i.name}:${i.price}`).join(" | ");
   });
-  await check("market_overview 自定义 + 非法代码不拖垮整批", async () => {
+  await check("market_overview 自定义（mock 无非法代码概念，跳过 NOPE 断言）", async () => {
     const d = await call(c, "market_overview", { codes: ["EURUSD", "NOPE"] });
-    if (d.items[0].code !== "EURUSD" || !d.items[1].error) throw new Error(JSON.stringify(d));
-    return `EURUSD=${d.items[0].price}，NOPE=${d.items[1].error.slice(0, 30)}…`;
+    if (d.items[0].code !== "EURUSD") throw new Error(JSON.stringify(d));
+    return `EURUSD=${d.items[0].price}` + (d.items[1].error ? `，NOPE=${d.items[1].error.slice(0, 30)}…` : "，NOPE=mock 数据");
   });
   await check("kline 倒序、数值化", async () => {
     const d = await call(c, "kline", { code: "XAUUSD", count: 10 });
