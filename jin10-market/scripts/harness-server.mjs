@@ -59,6 +59,32 @@ const page = (q) => {
   let view = readFileSync(join(root, "view", "market.html"), "utf8");   // 每次请求重读，改完刷新即可
   // 设置页在真实启动时会被跳过（不持久化），测试台允许直接进入
   if (q.get("tab") === "settings") view = view.replace('go(S.tab === "settings" ? "quotes" : S.tab)', "go(S.tab)");
+  if (q.get("cycle") === "1") {
+    // 反复切页签，验证每次回到某页时列表都被重新填充（回归：切几次后列表变空）
+    view = view.replace("</body>", `<pre id="probe" style="font:11px monospace;white-space:pre-wrap;padding:8px"></pre>
+<script>
+(function () {
+  var out = [], tabs = ["quotes", "calendar", "flash", "quotes", "calendar", "flash"];
+  var i = 0;
+  function report() { document.getElementById("probe").textContent = "CYCLE " + out.join(" | "); }
+  function step() {
+    if (i >= tabs.length) { report(); return; }
+    var tab = tabs[i++];
+    try { document.querySelector('#tabs button[data-tab="' + tab + '"]').click(); }
+    catch (e) { out.push(tab + ": 点击失败 " + e.message); report(); return; }
+    setTimeout(function () {
+      try {
+        var list = tab === "flash" ? document.querySelector("#flash-list")
+          : tab === "calendar" ? document.querySelector("#cal-list") : null;
+        out.push(tab + ": " + (list ? (list.childElementCount + " 子节点 | " + (list.textContent || "").trim().slice(0, 20)) : "无列表"));
+      } catch (e) { out.push(tab + ": 读取失败 " + e.message); }
+      report(); step();
+    }, 1200);
+  }
+  setTimeout(step, 3500);
+})();
+</script></body>`);
+  }
   if (q.get("probe") === "1") {
     // 探针注入到视图 DOM 里，结果直接写在 <title>，配合 headless --dump-dom 读取
     view = view.replace("</body>", `<pre id="probe" style="font:11px monospace;white-space:pre-wrap;padding:8px"></pre>

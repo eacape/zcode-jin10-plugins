@@ -725,7 +725,7 @@
       html += eventRow(e, { tag: true });
     }
     var sig = rows.map(function (e) { return e.time + e.actual; }).join("|") + "#" + S.calScope + S.calStar + !!(D.snap && D.snap.hasJin10) + !!D.cal;
-    if (sig === calSig) { renderCalNext(); return; }
+    if (sig === calSig && list.childElementCount) { renderCalNext(); return; }
     calSig = sig;
     var scopeName = { today: "今天", tomorrow: "明天", week: "本周" }[S.calScope];
     var quota = calQuota();
@@ -792,7 +792,8 @@
     if (S.flashImportant) items = items.filter(function (x) { return x.important; });
     // 内容没变就不重绘，避免打断滚动与选中
     var sig = items.length + "#" + (items[0] ? items[0].time + items[0].content : "") + (items[items.length - 1] ? items[items.length - 1].time : "") + (f.source || "");
-    if (sig === flashSig) return;
+    // 切走再切回时列表节点是新建的空节点，签名没变也必须重绘
+    if (sig === flashSig && list.childElementCount) return;
     flashSig = sig;
     var seen = D.flashSeen;   // 首次渲染不闪，之后只闪新条目
     var html = items.map(function (x) { return flashRow(x, seen); }).join("");
