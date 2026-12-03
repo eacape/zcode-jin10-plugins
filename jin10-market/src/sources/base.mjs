@@ -10,6 +10,8 @@ export class SourceBase {
   priority = 99;            // 数字越小越优先
   capabilities = [];        // quote / kline / calendar / flash / searchFlash
   supportsCodes = null;     // (code) => bool；null 表示全支持
+  // kline 是否接受时间游标（决定上层能否按 100 根翻页取更早数据）
+  klineTimeCursor = true;
 
   can(code, method) {
     if (!this.capabilities.includes(method)) return false;

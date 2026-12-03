@@ -56,7 +56,9 @@ addEventListener("unhandledrejection", (e) => parent.postMessage({ type: "view-e
 const page = (q) => {
   const theme = q.get("theme") || "light", width = q.get("width") || "1120", mode = q.get("mode") || "ok";
   const bare = q.get("bare") === "1";   // 只留视图本身，用于截文档配图
-  const state = q.get("tab") ? { tab: q.get("tab") } : null;
+  const state = {};
+  if (q.get("tab")) state.tab = q.get("tab");
+  if (q.get("minutes")) state.minutes = Number(q.get("minutes"));
   let view = readFileSync(join(root, "view", "market.html"), "utf8");   // 每次请求重读，改完刷新即可
   // 设置页在真实启动时会被跳过（不持久化），测试台允许直接进入
   if (q.get("tab") === "settings") view = view.replace('go(S.tab === "settings" ? "quotes" : S.tab)', "go(S.tab)");

@@ -85,10 +85,13 @@ export class SinaSource extends SourceBase {
   priority = 1;                       // 免费源优先：行情与分钟线不消耗 jin10 额度
   capabilities = ["quote", "kline"];
   supportsCodes = (code) => code in MAP;
+  // 新浪这个接口不吃时间游标，一次只给当日最近 count 根。
+  // 标出来让上层一次要够，而不是按 100 根翻页（翻页会拿到重复数据）。
+  klineTimeCursor = false;
 
   // 当日分钟线：新浪返回 [时间, 现价, 0, 0, 均价, 完整时间戳]
   // 没有 OHLC，统一用现价填开高低收（走势线够用，K 线级细节不可得）
-  async kline(code, count = 100) {
+  async kline(code, count = 100, _time) {
     const sym = MIN_SYMBOL[code];
     if (!sym) throw new SourceError(`新浪分钟线不支持 ${code}`, "unsupported");
     const url = `https://stock2.finance.sina.com.cn/futures/api/jsonp.php/var%20_${sym}=/GlobalFuturesService.getGlobalFuturesMinLine?symbol=${sym}`;

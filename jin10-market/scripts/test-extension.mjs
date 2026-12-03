@@ -96,6 +96,13 @@ const lastNav = (rec) => rec.slots.filter((s) => s.id === "nav").at(-1);
   ok("flash：首屏", n1 > 0 && fl.hasMore === true, `${n1} 条`);
   const fl2 = await t.flash.run({ more: true });
   ok("flash：加载更多后条数增加且无重复", fl2.items.length > n1 && new Set(fl2.items.map((f) => f.time + f.content)).size === fl2.items.length, `${n1} → ${fl2.items.length}`);
+  // 1时/2时/4时 必须真的给出对应跨度的数据（回归：曾因源不吃游标只回 100 根）
+  for (const m of [60, 120, 240]) {
+    const c = await t.chart.run({ code: "XAUUSD", minutes: m });
+    const bars = c.bars ?? [];
+    const span = bars.length > 1 ? Math.round((bars[bars.length - 1].t - bars[0].t) / 60) : 0;
+    ok(`chart ${m} 分钟：根数与跨度都对`, bars.length >= m && span >= m - 5, `${bars.length} 根 / 跨度 ${span} 分钟`);
+  }
   const fs = await t.flash.run({ keyword: "黄金" });
   ok("flash：关键词搜索", fs.items.length > 0 && fs.items.every((f) => typeof f.content === "string"), `${fs.items.length} 条`);
 

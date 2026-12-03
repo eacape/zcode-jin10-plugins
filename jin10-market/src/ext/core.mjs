@@ -227,27 +227,49 @@ export function createCore(deps) {
     st.hasMore = !!data.has_more; st.flashAt = Date.now();
   }
 
-  // 从当前时刻往回翻页（jin10 的 time 是终点，降序返回），合并去重后升序
+  // 取分时数据。两种源：
+  //  - jin10：time 是终点，按 100 根翻页往前拼
+  //  - 新浪：接口不吃游标，一次给当日最近 N 根，必须一次要够（翻页只会拿到重复数据）
   async function ensureChart(code, minutes) {
-    const pages = Math.max(1, Math.ceil(minutes / 100));
     const hit = st.chart.get(code);
-    // 缓存的条数够用就复用，不因为切换 1时/2时/4时 重新翻页
+    // 缓存的条数够用就复用，不因为切换 1时/2时/4时 重新请求
     if (hit && Date.now() - hit.at < CHART_TTL && (hit.bars?.length ?? 0) >= minutes) return hit;
+
     const bars = new Map();
-    let cursor = Math.floor(Date.now() / 1000);
-    for (let p = 0; p < pages; p++) {
-      let k;
-      try { k = (await sources.kline(code, 100, cursor)).result; }
-      catch (e) { noteError("chart", e); break; }
-      const list = k.klines ?? [];
+    let timeCursor = true;
+    const take = (list) => {
       for (const b of list) bars.set(b.time, { t: b.time, o: +b.open, h: +b.high, l: +b.low, c: +b.close, v: +b.volume });
-      if (!list.length) break;
-      const oldest = Math.min(...list.map((b) => b.time));
-      if (oldest >= cursor) break; // 无进展
-      cursor = oldest - 60;
+    };
+
+    // 先尝试一次要够 minutes 根；源不支持游标时这就是全部
+    let cursor = Math.floor(Date.now() / 1000);
+    let first;
+    try { first = await sources.kline(code, minutes, cursor); }
+    catch (e) { noteError("chart", e); }
+    if (first) {
+      timeCursor = first.timeCursor !== false;
+      take(first.result.klines ?? []);
     }
+
+    // 支持游标的源：继续按 100 根往前翻，直到够数或没有更早数据
+    if (timeCursor && bars.size < minutes) {
+      for (let p = 1; p <= Math.ceil(minutes / 100); p++) {
+        const oldest = Math.min(...[...bars.keys()]);
+        cursor = oldest - 60;
+        let k;
+        try { k = (await sources.kline(code, 100, cursor)).result; }
+        catch (e) { noteError("chart", e); break; }
+        const list = k.klines ?? [];
+        if (!list.length) break;
+        const before = bars.size;
+        take(list);
+        const newOldest = Math.min(...list.map((b) => b.time));
+        if (bars.size === before || newOldest >= cursor) break;   // 没有更早数据了
+      }
+    }
+
     if (!bars.size) return st.chart.get(code) ?? { bars: [], pages: 0, at: 0 };
-    const entry = { bars: [...bars.values()].sort((a, b) => a.t - b.t), pages, at: Date.now() };
+    const entry = { bars: [...bars.values()].sort((a, b) => a.t - b.t), at: Date.now() };
     st.chart.set(code, entry);
     return entry;
   }

@@ -63,7 +63,7 @@ export class SourceManager {
           : method === "flash" ? [args.cursor]
           : method === "searchFlash" ? [args.keyword]
           : [args.code]));
-        return { result, source: src.name };
+        return { result, source: src.name, timeCursor: src.klineTimeCursor !== false };
       } catch (e) {
         lastErr = e;
         if (e.code === "quota") {
