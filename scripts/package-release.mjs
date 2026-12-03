@@ -42,11 +42,17 @@ for (const rel of files) {
   writeFileSync(dest, readFileSync(join(ROOT, PLUGIN, rel)));
 }
 
-// 外层 README：图片路径要跟着目录层级改
-const readme = readFileSync(join(ROOT, "README.md"), "utf8")
-  .replaceAll("(jin10-market/docs/images/", "(plugins/jin10-market/docs/images/")
-  .replaceAll("](/jin10-market/", "](/plugins/jin10-market/");
-writeFileSync(join(STAGE, "README.md"), readme);
+// 外层 README（两份 README 的图片都指向 docs/images/，包内根目录放一份）
+writeFileSync(join(STAGE, "README.md"), readFileSync(join(ROOT, "README.md"), "utf8"));
+
+// README 配图：根目录一份（外层 README 用），插件目录一份（插件 README 用）
+const images = join(ROOT, "docs", "images");
+if (existsSync(images)) {
+  mkdirSync(join(STAGE, "docs", "images"), { recursive: true });
+  for (const f of readdirSync(images)) {
+    writeFileSync(join(STAGE, "docs", "images", f), readFileSync(join(images, f)));
+  }
+}
 
 // LICENSE
 const license = readFileSync(join(ROOT, "LICENSE"), "utf8");
@@ -85,12 +91,12 @@ mkdirSync(OUT_DIR, { recursive: true });
 const zipName = `${PLUGIN}-v${version}.zip`;
 const zipPath = join(OUT_DIR, zipName);
 rmSync(zipPath, { force: true });
-execFileSync("zip", ["-r", "-X", "-q", zipPath, "LICENSE", "marketplace.json", "README.md", "plugins"], { cwd: STAGE });
+execFileSync("zip", ["-r", "-X", "-q", zipPath, "LICENSE", "marketplace.json", "README.md", "docs", "plugins"], { cwd: STAGE });
 rmSync(STAGE, { recursive: true, force: true });
 
 // ---------------------------------------------------------------- 校验
 const listed = execFileSync("unzip", ["-Z1", zipPath], { encoding: "utf8" }).trim().split("\n");
-const required = ["LICENSE", "marketplace.json", "README.md", `plugins/${PLUGIN}/.zcode-plugin/plugin.json`, `plugins/${PLUGIN}/dist/server.mjs`, `plugins/${PLUGIN}/dist/extension-main.cjs`, `plugins/${PLUGIN}/view/market.html`];
+const required = ["LICENSE", "marketplace.json", "README.md", "docs/images/quotes.png", `plugins/${PLUGIN}/.zcode-plugin/plugin.json`, `plugins/${PLUGIN}/dist/server.mjs`, `plugins/${PLUGIN}/dist/extension-main.cjs`, `plugins/${PLUGIN}/view/market.html`, `plugins/${PLUGIN}/docs/images/quotes.png`];
 const missing = required.filter((f) => !listed.includes(f));
 if (missing.length) throw new Error(`发布包缺少文件: ${missing.join(", ")}`);
 if (listed.some((f) => f.includes("node_modules") || f.includes("/dist/.stage"))) throw new Error("发布包混入了依赖或临时文件");

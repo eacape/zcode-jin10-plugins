@@ -19,7 +19,7 @@
 
 **① 输入框工具栏 —— 行情芯片**
 
-![输入框工具栏的行情芯片](jin10-market/docs/images/composer-chip.png)
+![输入框工具栏的行情芯片](docs/images/composer-chip.png)
 
 - 每 30 秒自动刷新，价格变动时数字会闪一下
 - 鼠标悬停 → 弹出全部自选品种的行情摘要和当日高低点
@@ -33,7 +33,7 @@
 
 点导航里的图标，或把面板拖到对话旁边，边聊边看。
 
-![在 ZCode 中打开行情面板](jin10-market/docs/images/in-zcode.png)
+![在 ZCode 中打开行情面板](docs/images/in-zcode.png)
 
 面板在 ZCode 里就是一个标签页，可以和对话并排开着。
 
@@ -45,7 +45,7 @@
 
 **打开 <https://mcp.jin10.com/app/>** → 弹出「管理Token」窗口 → 登录金十账号 → 登录后即可创建和管理 Token。
 
-![管理 Token](jin10-market/docs/images/get-token.png)
+![管理 Token](docs/images/get-token.png)
 
 复制你的 Token（形如 `sk-...`），下一步要填。
 
@@ -66,7 +66,7 @@
 
 **个人 → 金十行情 → 安装**，然后在插件详情页的「配置」里把第 1 步复制的 Token 填进 `api_key`，点「保存配置」。
 
-![插件配置里的 api_key](jin10-market/docs/images/plugin-settings.png)
+![插件配置里的 api_key](docs/images/plugin-settings.png)
 
 > 也可以先跳过这步：打开面板 → 右上角齿轮 → 在「数据源」里粘贴并保存，保存时会立即验证是否可用。
 
@@ -86,7 +86,7 @@
 - **悬停芯片**：全部自选品种 + 当日高低点
 - **面板「行情」页**：
 
-  ![行情面板](jin10-market/docs/images/quotes.png)
+  ![行情面板](docs/images/quotes.png)
 
   - 顶部自选条，每个品种带迷你走势图，点击切换主图
   - 主图是 1 分钟分时线，可切 **1 时 / 2 时 / 4 时**（跨页拼接，跨数据空洞会自动断开）
@@ -98,7 +98,7 @@
 
 面板「日历」页，或直接问 AI。
 
-![财经日历页](jin10-market/docs/images/calendar.png)
+![财经日历页](docs/images/calendar.png)
 
 - 范围：今天 / 明天 / 本周
 - 星级筛选：全部 / ★★★+ / ★★★★+ / ★★★★★
@@ -109,7 +109,7 @@
 
 面板「快讯」页。
 
-![快讯页](jin10-market/docs/images/flash.png)
+![快讯页](docs/images/flash.png)
 
 - 搜索框支持关键词（如「黄金」「美联储」）
 - 「仅重磅」只看带【】的重要快讯
