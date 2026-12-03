@@ -81,6 +81,11 @@ export class SourceManager {
     throw lastErr ?? new SourceError(`${method} 所有数据源都失败`, "all_failed");
   }
 
+  // 某品种的 K 线是否有「非 jin10」的源可提供（新浪只覆盖金银油气）。
+  // 迷你走势这类装饰性数据，没有免费源就不该去烧 jin10 的额度。
+  hasFreeKline(code) {
+    return this.#sources.some((s) => s.src.name !== "jin10" && s.src.can(code, "kline"));
+  }
   quote(code) { return this.#withFallback("quote", { code }); }
   kline(code, count, time) { return this.#withFallback("kline", { code, count, time }); }
   // 测试辅助：手动禁用一个源（模拟熔断）

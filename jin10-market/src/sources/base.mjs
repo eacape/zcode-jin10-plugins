@@ -15,7 +15,7 @@ export class SourceBase {
 
   can(code, method) {
     if (!this.capabilities.includes(method)) return false;
-    return this.supportsCodes ? this.supportsCodes(code) : true;
+    return this.supportsCodes ? this.supportsCodes(code, method) : true;
   }
 }
 

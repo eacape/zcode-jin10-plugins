@@ -84,7 +84,9 @@ export class SinaSource extends SourceBase {
   name = "sina";
   priority = 1;                       // 免费源优先：行情与分钟线不消耗 jin10 额度
   capabilities = ["quote", "kline"];
-  supportsCodes = (code) => code in MAP;
+  // 行情看 MAP；K 线还要看 MIN_SYMBOL（外汇/恒指没有新浪分钟线，不能声明支持）
+  supportsCodes = (code, method) =>
+    code in MAP && (method !== "kline" || !!MIN_SYMBOL[code]);
   // 新浪这个接口不吃时间游标，一次只给当日最近 count 根。
   // 标出来让上层一次要够，而不是按 100 根翻页（翻页会拿到重复数据）。
   klineTimeCursor = false;

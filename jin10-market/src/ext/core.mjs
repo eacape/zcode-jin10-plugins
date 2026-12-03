@@ -276,6 +276,8 @@ export function createCore(deps) {
 
   async function ensureSparks() {
     await Promise.all(settings.watchlist.map(async (code) => {
+      // 没有免费 K 线源的品种（如美元/日元）直接跳过：迷你走势是装饰，不值得烧 jin10 额度
+      if (!sources.hasFreeKline(code)) return;
       const hit = st.sparks.get(code);
       if (hit && Date.now() - hit.at < SPARK_TTL) return;
       const chart = st.chart.get(code);

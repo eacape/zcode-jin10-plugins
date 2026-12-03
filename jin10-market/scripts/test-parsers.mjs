@@ -49,5 +49,17 @@ const near = (a, b, eps = 0.02) => a != null && Math.abs(a - b) <= eps;
   ok("rt_ 恒指：涨跌幅约 -0.56%", near(q.changePercent, -0.56, 0.01), `${q.changePercent}%`);
 }
 
+// supportsCodes 必须按能力区分：外汇没有新浪分钟线，声明了 kline 会让
+// 迷你走势/分时图回退到 jin10，每天偷偷烧掉 140+ 次额度
+{
+  const { SinaSource } = await import("../src/sources/sina.mjs");
+  const s = new SinaSource();
+  ok("sina：外汇行情声明支持", s.can("USDJPY", "quote"));
+  ok("sina：外汇分钟线不声明支持", !s.can("USDJPY", "kline"));
+  ok("sina：恒指分钟线不声明支持", !s.can("HSI", "kline"));
+  ok("sina：贵金属分钟线声明支持", s.can("XAUUSD", "kline") && s.can("XAGUSD", "kline"));
+  ok("sina：原油分钟线声明支持", s.can("USOIL", "kline") && s.can("UKOIL", "kline"));
+}
+
 console.log(`\n${pass.length} passed, ${fail.length} failed`);
 process.exit(fail.length ? 1 : 0);
