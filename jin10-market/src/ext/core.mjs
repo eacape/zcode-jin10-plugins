@@ -37,6 +37,8 @@ const bjDay = (ms = Date.now()) => bjStamp(ms).slice(0, 10);
 
 const arrow = (v) => (v > 0 ? "▲" : v < 0 ? "▼" : "•");
 export const fmtPct = (v) => (v == null ? "--" : `${Math.abs(v).toFixed(2)}%`);
+const CAP_NAMES = { quote: "行情", kline: "分时", calendar: "日历", flash: "快讯", searchFlash: "快讯搜索" };
+const capName = (c) => CAP_NAMES[c] ?? c;
 
 export function chipText(q) {
   return `${SHORT[q.code] ?? q.code} ${fmtPrice(q.price, q.decimals)} ${arrow(q.changePercent)}${fmtPct(q.changePercent)}`;
@@ -78,14 +80,18 @@ export function createCore(deps) {
   let active = false;        // 是否有打开的视图，决定要不要拉快讯与走势
   let timer = null, busy = false, stopped = false;
   let lastChip = "", lastNav = "", lastBadge = undefined;
-  // 每日额度熔断：额度用尽后停止一切上游调用，北京时间 0 点自动恢复
-  let quota = { hit: false, until: 0 };
+  // 额度熔断按能力记：jin10 的额度按工具计，quote 用尽时 calendar/flash 往往还能用
+  let quota = { hit: false, until: 0, caps: [] };
   const quotaActive = () => quota.hit && Date.now() < quota.until;
+  const quotaBlocked = (cap) => quotaActive() && quota.caps.includes(cap);
 
-  function markQuota(msg) {
-    quota = { hit: true, until: nextBjMidnight() };
-    st.error = String(msg).startsWith("MCP error") ? "今日 jin10 调用次数已达上限，明天 0 点（北京时间）自动恢复；也可在金十开放平台升级额度" : String(msg);
-    log("quota exhausted, circuit open until", new Date(quota.until).toISOString());
+  function markQuota(msg, cap = "quote") {
+    const caps = [...new Set([...quota.caps, cap])];
+    quota = { hit: true, until: nextBjMidnight(), caps };
+    st.error = String(msg).startsWith("MCP error")
+      ? `今日 jin10 的 ${caps.map(capName).join(" / ")} 额度已用尽，明天 0 点（北京时间）自动恢复；也可在金十开放平台升级额度`
+      : String(msg);
+    log("quota exhausted:", caps.join(","), "until", new Date(quota.until).toISOString());
     emit();
   }
 
@@ -119,8 +125,8 @@ export function createCore(deps) {
       refresh_sec: clampRefresh(v.refresh_sec),
     };
     if (key !== settings.api_key) {
-      sources = new SourceManager({ apiKey: key, onQuota: (name, msg) => markQuota(msg) });
-      quota = { hit: false, until: 0 };          // 换 Key 后熔断重置（mock key 不受额度限制）
+      sources = new SourceManager({ apiKey: key, onQuota: (name, cap, msg) => markQuota(msg, cap) });
+      quota = { hit: false, until: 0, caps: [] };   // 换 Key 后熔断重置（mock key 不受额度限制）
       st.quotes.clear(); st.quotesAt = 0; st.error = ""; st.calendar = []; st.calendarAt = 0;
       st.flash = []; st.flashAt = 0; st.chart.clear(); st.sparks.clear();
     } else if (next.watchlist.join() !== settings.watchlist.join()) {
@@ -137,9 +143,8 @@ export function createCore(deps) {
   function schedule() {
     clearTimeout(timer);
     if (stopped) return;
-    // 熔断期间降到 2 分钟一次（只为观察恢复时机，不发生任何上游调用）
-    const ms = quotaActive() ? 120_000 : settings.refresh_sec * 1000;
-    timer = setTimeout(tick, ms); timer.unref?.();
+    // 熔断只作用于 jin10（由 SourceManager 内部禁用），免费源照常刷新
+    timer = setTimeout(tick, settings.refresh_sec * 1000); timer.unref?.();
   }
 
   // 一次刷新：芯片品种高频；其余自选 5 分钟一次；日历/快讯/走势按各自 TTL
@@ -147,16 +152,14 @@ export function createCore(deps) {
     if (busy || stopped) return schedule();
     busy = true;
     try {
-      if (quotaActive()) { emit(); return; }   // 熔断中：不发任何请求
       await refreshQuotes();
-      if (quotaActive()) return;               // 本轮触发熔断就到此为止
-      if (Date.now() - st.calendarAt > CALENDAR_TTL) await refreshCalendar().catch(noop);
       if (active) {
         if (Date.now() - st.flashAt > FLASH_TTL) await refreshFlash().catch(noop);
-        await ensureSparks().catch(noop);
       }
+      if (Date.now() - st.calendarAt > CALENDAR_TTL) await refreshCalendar().catch(noop);
+      if (active) await ensureSparks().catch(noop);
     } catch (e) {
-      if (isQuotaError(e.message)) markQuota(e.message);
+      if (isQuotaError(e.message)) markQuota(e.message, "quote");
       else { st.error = e.message; emit(); }
     } finally { busy = false; }
     schedule();
@@ -172,6 +175,7 @@ export function createCore(deps) {
       return !q || Date.now() - q.at > CHIPS_TTL;
     });
     if (!stale.length) { emit(); return; }
+    // jin10 熔断时 SourceManager 会自动跳过它，新浪接手，因此这里不做整体短路
     const rows = await Promise.all(stale.map((code) =>
       sources.quote(code).then(({ result, source }) => ({ ...result, at: Date.now(), source }))
         .catch((e) => ({ code, error: e.message }))));
@@ -179,32 +183,41 @@ export function createCore(deps) {
     for (const r of rows) {
       if (r.error) {
         first ||= r.error;
-        if (isQuotaError(r.error)) { markQuota(r.error); return; }
+        if (isQuotaError(r.error)) markQuota(r.error, "quote");
         st.quotes.delete(r.code);
       } else { st.quotes.set(r.code, r); st.quoteSource = r.source; }
     }
-    st.error = first; st.quotesAt = Date.now();
+    // 熔断期间保留额度提示，别被「本轮无错误」覆盖掉
+    st.error = quotaActive() ? st.error : first;
+    st.quotesAt = Date.now();
     emit();
   }
 
   async function refreshCalendar() {
-    const { result: rows } = await sources.calendar().catch((e) => { noteError("calendar", e); return { result: [] }; });
+    // 日历只有 jin10 提供：该能力额度用尽时直接留空（视图显示额度提示），不再发请求
+    if (quotaBlocked("calendar")) { st.calendarAt = Date.now(); return; }
+    const { result: rows } = await sources.calendar().catch((e) => {
+      if (e.code === "quota") markQuota(e.message, "calendar");
+      else noteError("calendar", e);
+      return { result: [] };
+    });
     st.calendar = rows ?? []; st.calendarAt = Date.now();
     emit();
   }
 
-  // 把上游错误翻译成熔断标记（额度类）或普通错误
+  // 把上游错误翻译成熔断标记（额度类）或普通日志
+  // 非额度错误不写进 st.error：单品种缺数据（如恒指没有免费分钟线）不该污染整块面板
   function noteError(where, e) {
-    if (isQuotaError(e.message)) { markQuota(e.message); return; }
-    st.error = `${where}: ${e.message}`;
-    emit();
+    if (isQuotaError(e.message)) { markQuota(e.message, where); return; }
+    log(`${where}: ${e.message}`);
   }
 
   async function refreshFlash(more = false) {
     const cursor = more ? st.flashCursor : null;
-    let data;
-    try { data = (await sources.flash(cursor)).result; }
+    let data, src;
+    try { ({ result: data, source: src } = await sources.flash(cursor)); }
     catch (e) { noteError("flash", e); return; }
+    st.flashSource = src;
     const items = data.items ?? [];
     const seen = new Set(st.flash.map((f) => f.time + f.content));
     if (!more) { st.flash = []; seen.clear(); }
@@ -232,7 +245,7 @@ export function createCore(deps) {
       if (oldest >= cursor) break; // 无进展
       cursor = oldest - 60;
     }
-    if (quotaActive()) return st.chart.get(code) ?? { bars: [], pages: 0, at: 0 };
+    if (!bars.size) return st.chart.get(code) ?? { bars: [], pages: 0, at: 0 };
     const entry = { bars: [...bars.values()].sort((a, b) => a.t - b.t), pages, at: Date.now() };
     st.chart.set(code, entry);
     return entry;
@@ -240,7 +253,6 @@ export function createCore(deps) {
 
   async function ensureSparks() {
     await Promise.all(settings.watchlist.map(async (code) => {
-      if (quotaActive()) return;
       const hit = st.sparks.get(code);
       if (hit && Date.now() - hit.at < SPARK_TTL) return;
       const chart = st.chart.get(code);
@@ -296,7 +308,7 @@ export function createCore(deps) {
           error: st.error,
           hasJin10: sources.sourcesInfo.some((x) => x.name === "jin10"),
           sources: sources.sourcesInfo,
-          quota: quotaActive() ? { until: quota.until, message: st.error } : null,
+          quota: quotaActive() ? { until: quota.until, caps: quota.caps, message: st.error } : null,
         };
       },
     },
@@ -314,7 +326,7 @@ export function createCore(deps) {
           refresh_sec: settings.refresh_sec, quotes,
           quoteSource: st.quoteSource ?? null,
           sources: sources.sourcesInfo,
-          quota: quotaActive() ? { until: quota.until, message: st.error } : null,
+          quota: quotaActive() ? { until: quota.until, caps: quota.caps, message: st.error } : null,
         };
       },
     },
@@ -339,7 +351,6 @@ export function createCore(deps) {
       description: "快讯：keyword 搜索；more 加载下一页",
       inputSchema: { type: "object", properties: { keyword: { type: "string" }, more: { type: "boolean" } } },
       async run({ keyword, more } = {}) {
-        if (!settings.api_key) return { at: st.flashAt, items: st.flash.slice(), hasMore: st.hasMore, error: "快讯需配置 jin10 API Key（新浪/东财不提供）" };
         const kw = (keyword ?? "").trim();
         if (kw) {
           const rows = (await sources.searchFlash(kw)).result;
@@ -348,7 +359,7 @@ export function createCore(deps) {
         }
         if (more && st.flashCursor) await refreshFlash(true).catch(noop);
         else if (Date.now() - st.flashAt > FLASH_TTL) await refreshFlash().catch(noop);
-        return { at: st.flashAt, items: st.flash.slice(), hasMore: st.hasMore };
+        return { at: st.flashAt, items: st.flash.slice(), hasMore: st.hasMore, source: st.flashSource };
       },
     },
     settings_get: {

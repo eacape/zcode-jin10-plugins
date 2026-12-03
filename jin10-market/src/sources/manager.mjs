@@ -8,34 +8,41 @@ import { SinaSource } from "./sina.mjs";
 import { EastmoneySource } from "./eastmoney.mjs";
 
 export class SourceManager {
-  #sources = [];          // { src, disabledUntil }
-  #onQuota = null;        // (sourceName, message) => void
+  // 每源每能力独立熔断：jin10 的额度是按工具计的，quote 用尽不代表 calendar 也用尽
+  #sources = [];          // { src, disabled: Map<capability, until> }
+  #onQuota = null;        // (sourceName, capability, message) => void
 
   constructor({ apiKey, onQuota } = {}) {
     this.#onQuota = onQuota ?? null;
     // mock 环境下即使没有 Key 也注册 jin10（测试用）
     if (apiKey || process.env.JIN10_MOCK === "1") {
-      this.#sources.push({ src: new Jin10Source(apiKey || "sk-mock"), disabledUntil: 0 });
+      this.#sources.push({ src: new Jin10Source(apiKey || "sk-mock"), disabled: new Map() });
     }
-    this.#sources.push({ src: new SinaSource(), disabledUntil: 0 });
-    this.#sources.push({ src: new EastmoneySource(), disabledUntil: 0 });
+    this.#sources.push({ src: new SinaSource(), disabled: new Map() });
+    this.#sources.push({ src: new EastmoneySource(), disabled: new Map() });
     this.#sort();
   }
 
   #sort() { this.#sources.sort((a, b) => a.src.priority - b.src.priority); }
-  #active() { const now = Date.now(); return this.#sources.filter((s) => s.disabledUntil <= now); }
+  #isOff(entry, cap) { const u = entry.disabled.get(cap); return u != null && u > Date.now(); }
+  #offUntil(entry) {
+    let max = 0;
+    for (const u of entry.disabled.values()) if (u > Date.now() && u > max) max = u;
+    return max || null;
+  }
 
   get sourcesInfo() {
     return this.#sources.map((s) => ({
       name: s.src.name, priority: s.src.priority, capabilities: [...s.src.capabilities],
-      disabledUntil: s.disabledUntil > Date.now() ? s.disabledUntil : null,
+      disabledUntil: this.#offUntil(s),
+      disabledCaps: [...s.disabled.entries()].filter(([, u]) => u > Date.now()).map(([c]) => c),
     }));
   }
 
-  // 按能力取源链（按优先级，跳过被熔断的源）
+  // 按能力取源链（按优先级，跳过该能力被熔断的源）
   #chain(method, code) {
-    return this.#active()
-      .filter((s) => s.src.can(code, method))
+    return this.#sources
+      .filter((s) => !this.#isOff(s, method) && s.src.can(code, method))
       .map((s) => s.src);
   }
 
@@ -54,10 +61,10 @@ export class SourceManager {
       } catch (e) {
         lastErr = e;
         if (e.code === "quota") {
-          // jin10 今日额度耗尽：禁用它到北京时间 0 点，通知上层，继续尝试下一源
+          // 该源该能力今日额度耗尽：只熔断这一项，其余能力继续可用
           const entry = this.#sources.find((s) => s.src === src);
-          if (entry) entry.disabledUntil = nextBjMidnight();
-          this.#onQuota?.(src.name, e.message);
+          if (entry) entry.disabled.set(method, nextBjMidnight());
+          this.#onQuota?.(src.name, method, e.message);
           continue;   // 免费源接手
         }
         // 其它错误（网络/解析）：记录后继续回退
@@ -69,12 +76,13 @@ export class SourceManager {
   quote(code) { return this.#withFallback("quote", { code }); }
   kline(code, count, time) { return this.#withFallback("kline", { code, count, time }); }
   // 测试辅助：手动禁用一个源（模拟熔断）
-  disable(name) {
+  disable(name, cap = "quote") {
     const entry = this.#sources.find((s) => s.src.name === name);
-    if (entry) entry.disabledUntil = Date.now() + 86400e3;
+    if (entry) entry.disabled.set(cap, Date.now() + 86400e3);
   }
-  calendar() {
-    // 日历只有 jin10 提供；额度耗尽时给出明确错误（上层走缓存降级）
+  // 日历只有 jin10 提供；额度耗尽时给出明确错误（上层走缓存降级）
+  // 用 async 让失败走 rejected promise，调用方的 .catch 才接得住
+  async calendar() {
     const chain = this.#chain("calendar", null);
     if (!chain.length) throw new SourceError("日历数据仅 jin10 提供，且今日额度已用尽（缓存仍可查看）", "quota");
     return this.#withFallback("calendar", {});

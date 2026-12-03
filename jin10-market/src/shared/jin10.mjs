@@ -64,9 +64,27 @@ function createMockClient(apiKey) {
   return {
     quote: (code) => { const g = guard(); if (g) return g; const p = price(code); const pct = Number((((seed(code + Math.floor(Date.now() / 6e4)) % 240) - 120) / 100).toFixed(2)); return Promise.resolve({ code, name: code, open: p, high: Number((p * 1.008).toFixed(4)), low: Number((p * 0.992).toFixed(4)), close: p, ups_price: (p * pct / 100).toFixed(2), ups_percent: pct.toFixed(2), volume: String(1000 + (seed(code) % 90000)), time: bj() }); },
     // jin10 语义：time 是终点，往前取 count 根，降序
-    kline: (code, count = 100, time) => { const g = guard(); if (g) return g; const end = time ?? now(); const base = price(code); const klines = []; for (let i = 0; i < count; i++) { const t = end - i * 60; const o = base + (seed(t) % 40) / 10 - 2; const c = o + (seed(t + 7) % 24) / 10 - 1.2; klines.push({ time: t, open: o.toFixed(2), high: Math.max(o, c).toFixed(2), low: Math.min(o, c).toFixed(2), close: c.toFixed(2), volume: String(100 + (seed(t * 3) % 900)) }); } return Promise.resolve({ code, name: code, klines }); },
-    calendar: () => { const g = guard(); if (g) return g; const events = []; for (let d = -2; d <= 4; d++) { for (let h = 0; h < 13; h++) { const dayStr = new Date(Date.now() + d * 864e5).toISOString().slice(0, 10); const t = `${dayStr} ${String(h * 2 + 7).padStart(2, "0")}:30`; const past = new Date(t.replace(" ", "T") + ":00+08:00").getTime() < Date.now(); const star = (seed(dayStr + h) % 5) + 1; events.push({ pub_time: t, title: `模拟数据 ${dayStr.slice(5)} ${h} 时 · 星级${star}`, star, actual: past ? String((seed(t) % 900) / 10) : null, consensus: String((seed(t + 1) % 500) / 10), previous: String((seed(t + 2) % 500) / 10), affect_txt: past ? (seed(t + 3) % 2 ? "利多" : "利空") : "未公布" }); } } return Promise.resolve(events); },
-    flash: (cursor) => { const g = guard(); if (g) return g; const page = Number(cursor ?? 0); const items = []; for (let i = 0; i < 20; i++) { const n = page * 20 + i; items.push({ time: new Date(Date.now() - n * 9e5).toISOString(), content: `【模拟快讯 ${n}】这是一条用于离线测试的快讯内容。`, url: "" }); } return Promise.resolve({ items, next_cursor: page < 4 ? String(page + 1) : null, has_more: page < 4 }); },
+    // 用带均值回归的随机游走生成走势，避免锯齿噪声
+    kline: (code, count = 100, time) => {
+      const g = guard(); if (g) return g;
+      const end = time ?? now(); const base = price(code); const klines = [];
+      let acc = 0;
+      for (let i = 0; i < count; i++) {
+        const t = end - i * 60;
+        const r = (seed(t) % 1001) / 1000 - 0.5;
+        acc = acc * 0.96 + r * base * 0.0021;
+        const o = base + acc - r * base * 0.0007;
+        const c = base + acc;
+        const w = Math.abs(r) * base * 0.0012 + (seed(t + 5) % 40) / 1e4 * base;
+        const high = Math.max(o, c) + w;
+        const low = Math.min(o, c) - w * 0.8;
+        const f = (v) => v.toFixed(base > 500 ? 2 : 3);
+        klines.push({ time: t, open: f(o), high: f(high), low: f(low), close: f(c), volume: String(100 + (seed(t * 3) % 900)) });
+      }
+      return Promise.resolve({ code, name: code, klines });
+    },
+    calendar: () => { const g = guard(); if (g) return g; const events = []; for (let d = -2; d <= 4; d++) { for (let h = 0; h < 13; h++) { const dayStr = new Date(Date.now() + d * 864e5).toISOString().slice(0, 10); const hr = (h * 2 + 7) % 24; const t = `${dayStr} ${String(hr).padStart(2, "0")}:30`; const past = new Date(t.replace(" ", "T") + ":00+08:00").getTime() < Date.now(); const star = (seed(dayStr + h) % 5) + 1; events.push({ pub_time: t, title: `模拟数据 ${dayStr.slice(5)} ${h} 时 · 星级${star}`, star, actual: past ? String((seed(t) % 900) / 10) : null, consensus: String((seed(t + 1) % 500) / 10), previous: String((seed(t + 2) % 500) / 10), affect_txt: past ? (seed(t + 3) % 2 ? "利多" : "利空") : "未公布" }); } } return Promise.resolve(events); },
+    flash: (cursor) => { const g = guard(); if (g) return g; const page = Number(cursor ?? 0); const items = []; const TOPICS = ["美国至12月6日当周初请失业金人数", "美联储官员发表讲话", "现货黄金短线走高 5 美元", "欧洲央行公布货币政策会议纪要", "OPEC+ 重申减产节奏", "纳斯达克中国金龙指数收涨"]; for (let i = 0; i < 20; i++) { const n = page * 20 + i; const imp = (seed(n) % 3) === 0; const body = TOPICS[seed(n + 11) % TOPICS.length]; items.push({ time: new Date(Date.now() - n * 9e5).toISOString(), content: imp ? `【${body}】${body}，市场反应温和。` : `${body}，稍后公布。`, url: "" }); } return Promise.resolve({ items, next_cursor: page < 4 ? String(page + 1) : null, has_more: page < 4 }); },
     searchFlash: (keyword) => { const g = guard(); if (g) return g; const items = []; for (let i = 0; i < 30; i++) items.push({ time: new Date(Date.now() - i * 12e5).toISOString(), content: `【模拟搜索】关于「${keyword}」的第 ${i + 1} 条快讯。`, url: "" }); return Promise.resolve({ items }); },
     reset: () => {},
     close: async () => {},

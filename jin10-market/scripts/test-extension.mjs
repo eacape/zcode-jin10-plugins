@@ -114,7 +114,9 @@ const lastNav = (rec) => rec.slots.filter((s) => s.id === "nav").at(-1);
   const snap = await rec.views.market.tools.snapshot.run({});
   ok("未配置 Key：snapshot 标记 hasKey=false 但行情可用", snap.hasKey === false && snap.quotes.some((q) => q.price > 0), "来源 " + snap.quoteSource);
   ok("未配置 Key：默认自选兜底", snap.quotes.map((q) => q.code).join() === "XAUUSD,XAGUSD,USOIL,USDJPY,USDCNH,HSI");
-  ok("未配置 Key：日历/快讯不可用", await rec.views.market.tools.flash.run({}).then((r) => !!r.error), "-");
+  const noKeyFlash = await rec.views.market.tools.flash.run({});
+  ok("未配置 Key：快讯仍有免费源兜底", (noKeyFlash.items ?? []).length > 0, `${noKeyFlash.items?.length} 条 · 源 ${noKeyFlash.source ?? "-"}`);
+  ok("未配置 Key：日历无免费源，返回空列表", await rec.views.market.tools.calendar.run({}).then((r) => (r.events ?? []).length === 0), "-");
   await deactivate();
 }
 

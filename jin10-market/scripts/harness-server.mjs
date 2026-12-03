@@ -54,10 +54,16 @@ addEventListener("unhandledrejection", (e) => parent.postMessage({ type: "view-e
 
 const page = (q) => {
   const theme = q.get("theme") || "light", width = q.get("width") || "1120", mode = q.get("mode") || "ok";
+  const bare = q.get("bare") === "1";   // 只留视图本身，用于截文档配图
   const state = q.get("tab") ? { tab: q.get("tab") } : null;
-  const view = readFileSync(join(root, "view", "market.html"), "utf8");   // 每次请求重读，改完刷新即可
+  let view = readFileSync(join(root, "view", "market.html"), "utf8");   // 每次请求重读，改完刷新即可
+  // 设置页在真实启动时会被跳过（不持久化），测试台允许直接进入
+  if (q.get("tab") === "settings") view = view.replace('go(S.tab === "settings" ? "quotes" : S.tab)', "go(S.tab)");
   const src = view.replace("<head>", "<head>" + mock(theme, state)).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
   const links = (label, qs) => `<a href="/?${new URLSearchParams({ theme, width, mode, ...qs })}">${label}</a>`;
+  if (bare) return `<!doctype html><html><head><meta charset="utf-8"><title>jin10-market</title>
+<style>html,body{margin:0;background:#0c0d0f}iframe{display:block;width:${width}px;height:100vh;border:0}</style></head><body>
+<iframe id="fr" srcdoc="${src}"></iframe></body></html>`;
   return `<!doctype html><html><head><meta charset="utf-8"><title>jin10-market view harness</title>
 <style>
   body { margin: 0; padding: 12px; background: #dfe3e8; font: 12px -apple-system, sans-serif; color: #333; }

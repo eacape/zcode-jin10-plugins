@@ -5,175 +5,264 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>金十行情</title>
 <style>
+  /* 交易台视觉：近黑底 + 琥珀唯一强调 + 等宽数字 + 细线分区 */
   :root {
-    color-scheme: light;
-    --bg: var(--color-background, #ffffff);
-    --card: var(--color-card, #f7f8fa);
-    --fg: var(--color-foreground, #171717);
-    --muted: var(--color-foreground-subtle, #737373);
-    --border: var(--color-border, rgba(128, 128, 128, .18));
-    --accent: var(--color-primary, #3b82f6);
-    --gold: #b8860b;
-    --up: #e5484d; --down: #12a150; --flat: #8b8f98;
-  }
-  html[data-theme="dark"] {
     color-scheme: dark;
-    --bg: var(--color-background, #141417);
-    --card: var(--color-card, #1d1e23);
-    --fg: var(--color-foreground, #f5f5f5);
-    --muted: var(--color-foreground-subtle, #9ca3af);
-    --border: var(--color-border, rgba(255, 255, 255, .12));
-    --gold: #e3b84a;
-    --up: #ff6b6b; --down: #30d158; --flat: #6b7280;
+    --bg: var(--color-background, #0c0d0f);
+    --surface: var(--color-card, #131519);
+    --surface-2: #191c22;
+    --raised: #1e222a;
+    --fg: var(--color-foreground, #e6e8ea);
+    --muted: var(--color-foreground-subtle, #7c848f);
+    --faint: #565d67;
+    --border: rgba(255, 255, 255, .07);
+    --border-2: rgba(255, 255, 255, .12);
+    --accent: #d9a441;
+    --gold: #d9a441;
+    --up: #e2564e;
+    --down: #33b17c;
+    --flat: #6b7280;
+    --font-num: "SF Mono", "JetBrains Mono", Menlo, Consolas, ui-monospace, monospace;
+  }
+  html[data-theme="light"] {
+    color-scheme: light;
+    --bg: var(--color-background, #f7f7f5);
+    --surface: var(--color-card, #ffffff);
+    --surface-2: #f1f1ee;
+    --raised: #ffffff;
+    --fg: var(--color-foreground, #16181b);
+    --muted: var(--color-foreground-subtle, #6b7280);
+    --faint: #9aa0a8;
+    --border: rgba(22, 24, 27, .09);
+    --border-2: rgba(22, 24, 27, .16);
+    --accent: #a4781f;
+    --gold: #a4781f;
+    --up: #c8433c;
+    --down: #167d54;
+    --flat: #8b929b;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { min-height: 100%; background: var(--bg); color: var(--fg); font: 13px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+  body {
+    min-height: 100%;
+    background: var(--bg);
+    color: var(--fg);
+    font: 12.5px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
   button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
-  .wrap { max-width: 1120px; margin: 0 auto; padding: 10px 16px 36px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 18px 30px; }
   .grow { flex: 1; }
-  .num { font-variant-numeric: tabular-nums; }
+  .num { font-family: var(--font-num); font-variant-numeric: tabular-nums; }
   .up { color: var(--up); } .down { color: var(--down); } .flat { color: var(--flat); }
   svg { display: block; }
 
-  /* 顶栏 */
-  .bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; padding: 2px 0 8px; background: var(--bg); }
-  .seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--card); border: 1px solid var(--border); }
-  .seg > button { padding: 4px 12px; border-radius: 7px; color: var(--muted); white-space: nowrap; }
+  /* 顶栏：紧凑，标题 + 状态点 + 图标 */
+  .bar { display: flex; align-items: center; gap: 11px; padding: 13px 0 10px; border-bottom: 1px solid var(--border); }
+  .bar .brand { font-size: 13px; font-weight: 650; letter-spacing: .02em; white-space: nowrap; }
+  .live { display: flex; align-items: center; gap: 5px; font-size: 10.5px; color: var(--muted); letter-spacing: .03em; white-space: nowrap; }
+  .live i { width: 5px; height: 5px; border-radius: 50%; background: var(--down); box-shadow: 0 0 6px var(--down); }
+  .live.ok i { animation: pulse 2.6s ease-out infinite; }
+  .live.bad i { background: var(--up); box-shadow: 0 0 6px var(--up); }
+  @keyframes pulse { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--down) 45%, transparent); } to { box-shadow: 0 0 0 6px transparent; } }
+  .icon { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 5px; color: var(--muted); }
+  .icon:hover, .icon.on { background: var(--surface-2); color: var(--fg); }
+
+  /* 页签：等宽小字胶囊 */
+  .seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 6px; background: var(--surface); border: 1px solid var(--border); }
+  .seg > button { padding: 4px 13px; border-radius: 5px; color: var(--muted); font-size: 11.5px; letter-spacing: .03em; border: 1px solid transparent; white-space: nowrap; }
   .seg > button:hover { color: var(--fg); }
-  .seg > button.on { background: var(--bg); color: var(--fg); font-weight: 600; box-shadow: 0 0 0 1px var(--border), 0 1px 2px rgba(0, 0, 0, .08); }
-  .seg.small > button { padding: 2px 9px; font-size: 12px; }
-  .live { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
-  .live i { width: 7px; height: 7px; border-radius: 50%; background: var(--flat); }
-  .live.ok i { background: var(--down); animation: pulse 2.4s ease-out infinite; }
-  .live.bad i { background: var(--up); }
-  @keyframes pulse { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--down) 50%, transparent); } to { box-shadow: 0 0 0 7px transparent; } }
-  .icon { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; color: var(--muted); }
-  .icon:hover, .icon.on { background: var(--card); color: var(--fg); }
+  .seg > button.on { background: var(--surface-2); color: var(--fg); border-color: var(--border-2); }
+  .seg.small { padding: 2px; }
+  .seg.small > button { padding: 2px 8px; font-size: 10.5px; font-family: var(--font-num); }
 
-  .notice { display: flex; align-items: center; gap: 10px; padding: 8px 12px; margin-bottom: 10px; border-radius: 10px; font-size: 12px; border: 1px solid color-mix(in srgb, var(--up) 35%, transparent); background: color-mix(in srgb, var(--up) 8%, var(--bg)); }
-  .notice button { margin-left: auto; color: var(--up); font-weight: 600; white-space: nowrap; }
-  .empty { padding: 36px 12px; text-align: center; color: var(--muted); }
+  .notice { display: flex; align-items: center; gap: 9px; margin: 10px 0 0; padding: 7px 10px; border-radius: 6px;
+    font-size: 11px; line-height: 1.5;
+    background: color-mix(in srgb, var(--accent) 8%, transparent);
+    border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
+    color: color-mix(in srgb, var(--accent) 78%, var(--fg)); }
+  .notice button { margin-left: auto; color: var(--accent); font-weight: 600; white-space: nowrap; font-size: 10.5px; }
+  .notice button:hover { text-decoration: underline; text-underline-offset: 2px; }
+  .empty { padding: 34px 12px; text-align: center; color: var(--muted); font-size: 12px; }
 
-  /* 自选条 */
-  .ticker { display: flex; gap: 8px; margin-bottom: 10px; overflow-x: auto; scrollbar-width: none; }
+  /* 自选条：等宽表格 */
+  .ticker { display: flex; margin: 11px 0; border: 1px solid var(--border); border-radius: 7px; overflow-x: auto;
+    background: var(--surface); scrollbar-width: none; }
   .ticker::-webkit-scrollbar { display: none; }
-  .tk { flex: 0 0 auto; display: grid; grid-template-columns: auto auto; grid-template-areas: "n s" "p c"; column-gap: 12px; row-gap: 1px; align-items: center; min-width: 172px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--card); text-align: left; transition: border-color .15s, background .15s; }
-  .tk:hover { border-color: color-mix(in srgb, var(--fg) 35%, transparent); }
-  .tk.on { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 10%, var(--bg)); }
-  .tk .n { grid-area: n; font-size: 12px; color: var(--muted); white-space: nowrap; }
-  .tk .s { grid-area: s; justify-self: end; width: 56px; height: 18px; }
-  .tk .p { grid-area: p; font-size: 17px; font-weight: 650; }
-  .tk .c { grid-area: c; justify-self: end; font-size: 12px; }
-  .tk.add { display: inline-flex; align-items: center; gap: 4px; padding: 0 14px; color: var(--muted); border-style: dashed; }
+  .tk { flex: 0 0 auto; min-width: 158px; padding: 8px 12px 7px; text-align: left; border-left: 1px solid var(--border); position: relative; }
+  .tk:first-child { border-left: 0; }
+  .tk:hover { background: var(--surface-2); }
+  .tk.on { background: var(--raised); }
+  .tk.on::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1.5px; background: var(--accent); }
+  .tk .n { display: block; font-size: 10px; color: var(--muted); letter-spacing: .03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tk .s { display: block; width: 56px; height: 16px; margin: 3px 0 1px; opacity: .85; }
+  .tk .p { display: block; font-family: var(--font-num); font-size: 14px; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+  .tk .c { display: block; font-family: var(--font-num); font-size: 9.5px; font-variant-numeric: tabular-nums; }
+  .tk.add { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); border-left-style: dashed; }
+  .tk.add:hover { color: var(--accent); }
 
-  /* 行情主区 */
-  .qgrid { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
-  @media (min-width: 860px) { .qgrid { grid-template-columns: minmax(0, 2.3fr) minmax(280px, 1fr); align-items: start; } }
-  .card { padding: 14px 16px; border-radius: 14px; border: 1px solid var(--border); background: var(--card); }
-  .side > .card + .card { margin-top: 12px; }
-  .chead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
-  .sym { display: flex; align-items: baseline; gap: 8px; }
-  .sym h1 { font-size: 15px; font-weight: 650; }
-  .code { font-size: 11px; color: var(--muted); letter-spacing: .04em; }
-  .quote { display: flex; align-items: baseline; gap: 10px; }
-  .price { font-size: 28px; font-weight: 700; letter-spacing: -.01em; border-radius: 6px; padding: 0 4px; transition: background .8s; }
-  .price.flash { background: color-mix(in srgb, currentColor 24%, transparent); transition: none; }
-  .chg { font-size: 13px; font-weight: 600; }
+  /* 主区 */
+  .qgrid { display: grid; gap: 11px; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 880px) { .qgrid { grid-template-columns: minmax(0, 2.15fr) minmax(290px, 1fr); align-items: start; } }
+  .card { padding: 0; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); }
+  .side > .card + .card { margin-top: 11px; }
+
+  .chead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 5px 13px; padding: 12px 15px 9px; border-bottom: 1px solid var(--border); }
+  .sym { display: flex; align-items: baseline; gap: 7px; }
+  .sym h1 { font-size: 13.5px; font-weight: 650; letter-spacing: .01em; }
+  .code { font-family: var(--font-num); font-size: 9.5px; color: var(--faint); letter-spacing: .1em; }
+  .quote { display: flex; align-items: baseline; gap: 9px; }
+  .price { font-family: var(--font-num); font-size: 30px; font-weight: 400; letter-spacing: -.025em; line-height: 1;
+    font-variant-numeric: tabular-nums; border-radius: 3px; padding: 0 2px; transition: background .8s; }
+  .price.flash { background: color-mix(in srgb, currentColor 22%, transparent); transition: none; }
+  .chg { font-family: var(--font-num); font-size: 11.5px; font-variant-numeric: tabular-nums; }
   .chead .seg { margin-left: auto; }
-  .kv { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 6px; font-size: 12px; color: var(--muted); }
-  .kv b { margin-left: 4px; color: var(--fg); font-weight: 600; }
-  .plot { position: relative; height: 280px; margin-top: 6px; }
+
+  .kv { display: flex; flex-wrap: wrap; gap: 2px 20px; padding: 8px 15px; font-size: 10.5px; color: var(--muted); border-bottom: 1px solid var(--border); }
+  .kv b { font-family: var(--font-num); color: var(--fg); font-weight: 400; margin-left: 3px; font-variant-numeric: tabular-nums; }
+
+  .plot { position: relative; height: 300px; padding: 8px 0 0; }
   .plot canvas { width: 100%; height: 100%; cursor: crosshair; }
-  .tip { position: absolute; z-index: 2; display: none; pointer-events: none; grid-template-columns: auto auto; gap: 2px 12px; min-width: 128px; padding: 8px 10px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); box-shadow: 0 6px 20px rgba(0, 0, 0, .14); font-size: 12px; }
+  .tip { position: absolute; z-index: 2; display: none; grid-template-columns: auto auto; gap: 2px 11px; min-width: 132px;
+    padding: 7px 9px; border-radius: 5px; background: var(--raised); border: 1px solid var(--border-2);
+    box-shadow: 0 10px 24px -10px rgba(0, 0, 0, .75); font-size: 11px; }
   .tip.show { display: grid; }
-  .tip .t { grid-column: 1 / -1; margin-bottom: 2px; color: var(--muted); }
+  .tip .t { grid-column: 1 / -1; margin-bottom: 2px; color: var(--muted); font-size: 10px; font-family: var(--font-num); }
   .tip i { font-style: normal; color: var(--muted); }
-  .tip b { font-weight: 600; text-align: right; }
-  .cfoot { display: flex; align-items: center; gap: 10px; margin-top: 2px; font-size: 12px; color: var(--muted); }
+  .tip b { font-family: var(--font-num); font-weight: 400; text-align: right; font-variant-numeric: tabular-nums; }
+
+  .cfoot { display: flex; align-items: center; gap: 10px; padding: 8px 15px; border-top: 1px solid var(--border);
+    font-size: 10.5px; color: var(--faint); }
   @media (max-width: 520px) { .cfoot .ext { display: none; } }
-  .ai { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--border); background: var(--bg); font-size: 12px; white-space: nowrap; }
+  .ai { display: inline-flex; align-items: center; gap: 5px; height: 25px; padding: 0 10px; border-radius: 5px;
+    border: 1px solid var(--border-2); background: var(--surface-2); font-size: 10.5px; white-space: nowrap; }
   .ai:hover { border-color: var(--accent); color: var(--accent); }
 
-  .side h2 { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; font-size: 13px; font-weight: 650; }
-  .side h2 a { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--muted); cursor: pointer; }
-  .side h2 a:hover { color: var(--fg); }
-  .next { border-color: color-mix(in srgb, var(--gold) 50%, transparent); }
-  .next .clock { margin-right: 6px; font-size: 26px; font-weight: 700; letter-spacing: -.01em; }
-  .next .cd { font-size: 12px; color: var(--muted); }
-  .next .title { margin-top: 2px; font-weight: 600; }
-  .next .meta { display: flex; gap: 12px; margin-top: 4px; font-size: 12px; color: var(--muted); }
-  .stars { color: var(--gold); letter-spacing: .5px; font-size: 11px; white-space: nowrap; }
+  /* 右栏 */
+  .side h2 { display: flex; align-items: baseline; gap: 7px; padding: 10px 13px 7px; margin: 0;
+    border-bottom: 1px solid var(--border); font-size: 11px; font-weight: 600; letter-spacing: .07em;
+    text-transform: uppercase; color: var(--muted); }
+  .side h2 a { margin-left: auto; font-size: 10px; font-weight: 400; color: var(--faint); text-transform: none; letter-spacing: 0; cursor: pointer; }
+  .side h2 a:hover { color: var(--accent); }
+  .next { border-color: color-mix(in srgb, var(--accent) 38%, var(--border)); }
+  .next h2 { color: var(--accent); border-bottom-color: color-mix(in srgb, var(--accent) 22%, var(--border)); }
+  .next .when { padding: 11px 13px 0; display: flex; align-items: baseline; gap: 7px; }
+  .next .clock { font-family: var(--font-num); font-size: 26px; font-weight: 400; letter-spacing: -.02em;
+    font-variant-numeric: tabular-nums; line-height: 1; }
+  .next .clock.up { color: var(--accent); }
+  .next .cd { font-size: 10.5px; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .next .title { padding: 6px 13px 0; font-size: 12px; line-height: 1.5; color: #d5d9de; }
+  html[data-theme="light"] .next .title { color: var(--fg); }
+  .next .meta { padding: 5px 13px 12px; display: flex; gap: 13px; font-size: 10.5px; color: var(--muted); }
+  .next .cd:only-child { padding: 11px 13px 12px; font-size: 11.5px; color: var(--muted); }
+  .stars { color: color-mix(in srgb, var(--accent) 62%, var(--muted)); letter-spacing: .2px; font-size: 8.5px; white-space: nowrap; }
+  .side #today { padding: 2px 0 5px; }
 
-  /* 数据行（今日重磅与日历共用） */
-  .ev { display: grid; grid-template-columns: 40px 56px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--border); font-size: 12px; }
-  .ev.compact { grid-template-columns: 40px 56px minmax(0, 1fr); align-items: start; }
-  .ev.compact .stars { padding-top: 1px; }
+  /* 数据行 */
+  .ev { display: grid; grid-template-columns: 34px 42px minmax(0, 1fr) auto; gap: 6px; align-items: baseline;
+    padding: 6px 13px; font-size: 11px; }
+  .ev + .ev { border-top: 1px solid rgba(255, 255, 255, .04); }
+  html[data-theme="light"] .ev + .ev { border-top-color: var(--border); }
+  .ev.compact { grid-template-columns: 34px 42px minmax(0, 1fr); }
   .ev.compact .body { grid-column: 3; min-width: 0; }
   .ev.compact .v { margin-top: 1px; }
-  .ev:first-child { border-top: 0; }
-  .ev .t { color: var(--muted); }
-  .ev.soon .t { color: var(--up); font-weight: 700; }
-  .ev .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ev .v { display: flex; gap: 10px; color: var(--muted); white-space: nowrap; }
-  .ev .v b { color: var(--fg); font-weight: 600; }
-  .tag { padding: 0 6px; border-radius: 5px; font-size: 11px; }
-  .tag.up { color: var(--up); background: color-mix(in srgb, var(--up) 12%, transparent); }
-  .tag.down { color: var(--down); background: color-mix(in srgb, var(--down) 12%, transparent); }
-  .tag.mute { color: var(--muted); background: var(--bg); }
+  .ev .t { font-family: var(--font-num); font-size: 9.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .ev.soon .t { color: var(--accent); font-weight: 600; }
+  .ev .title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); }
+  .ev .v { display: flex; flex-wrap: wrap; gap: 0 9px; font-family: var(--font-num); font-size: 9.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .ev .v b { color: var(--fg); font-weight: 400; }
+  .ev .stars { font-size: 7.5px; }
+  .tag { padding: 0 5px; border-radius: 3px; font-size: 9.5px; font-family: var(--font-num); }
+  .tag.up { color: var(--up); background: color-mix(in srgb, var(--up) 13%, transparent); }
+  .tag.down { color: var(--down); background: color-mix(in srgb, var(--down) 13%, transparent); }
+  .tag.mute { color: var(--muted); background: var(--surface-2); }
+  .ev .tag { justify-self: end; }
 
   /* 日历 */
-  .tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; }
-  .day { position: sticky; top: 40px; z-index: 3; display: flex; align-items: baseline; gap: 8px; padding: 10px 0 4px; background: var(--bg); font-weight: 650; }
-  .day small { font-weight: 400; color: var(--muted); }
-  .cal { padding: 0 16px 6px; border-radius: 14px; border: 1px solid var(--border); background: var(--card); }
-  #cal-list { max-width: 920px; }
-  #cal-next .stars { margin-right: 6px; }
-  .cal .ev { grid-template-columns: 40px 56px minmax(0, 1fr) auto auto; }
+  .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-bottom: 9px; }
+  .tools .cd { font-size: 10.5px; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .day { position: sticky; top: 46px; z-index: 3; display: flex; align-items: baseline; gap: 7px;
+    padding: 10px 0 5px; background: var(--bg); font-size: 12px; font-weight: 650; }
+  .day small { font-weight: 400; color: var(--muted); font-size: 10.5px; }
+  .cal { padding: 1px 0 4px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); }
+  .cal .ev { grid-template-columns: 34px 42px minmax(0, 1fr) auto auto; padding: 6px 13px; }
+  /* 窄屏：时间 + 标题一行，数值与标签换行，避免标题被挤成省略号 */
+  @media (max-width: 560px) {
+    .cal .ev { grid-template-columns: 38px minmax(0, 1fr) auto; row-gap: 3px; padding: 7px 11px; }
+    .cal .ev .t { grid-row: 1; grid-column: 1; }
+    .cal .ev .stars { grid-row: 1; grid-column: 3; justify-self: end; }
+    .cal .ev .title { grid-row: 1; grid-column: 2; }
+    .cal .ev .v { grid-row: 2; grid-column: 2; }
+    .cal .ev .v span:last-child { display: none; }
+    .cal .ev > .tag { grid-row: 2; grid-column: 3; justify-self: end; align-self: start; }
+    .tools .seg { flex-wrap: nowrap; }
+  }
+  #cal-list { max-width: 940px; }
+  #cal-next .stars { margin-right: 5px; }
+  #cal-next b { font-family: var(--font-num); font-size: 12px; font-weight: 500; color: var(--fg); }
+  @media (max-width: 700px) { #cal-next { display: none; } }
 
   /* 快讯 */
-  .fbar { display: flex; gap: 8px; margin-bottom: 6px; }
-  .search { flex: 1; display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--card); color: var(--muted); }
-  .search input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; color: var(--fg); font: inherit; outline: none; }
-  .sw { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--card); color: var(--muted); white-space: nowrap; }
-  .sw.on { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 50%, transparent); }
-  .fl { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; padding: 9px 0 9px 10px; border-top: 1px solid var(--border); }
-  .fl.imp { border-left: 2px solid var(--gold); }
-  .fl .t { padding-top: 2px; color: var(--muted); font-size: 12px; }
-  .fl.imp .c { font-weight: 500; }
+  .fbar { display: flex; gap: 7px; margin-bottom: 9px; max-width: 900px; }
+  .search { flex: 1; display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px;
+    border-radius: 6px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); }
+  .search input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; color: var(--fg); font: inherit; font-size: 11.5px; outline: none; }
+  .sw { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 11px; border-radius: 6px;
+    border: 1px solid var(--border); background: var(--surface); color: var(--muted); white-space: nowrap; font-size: 11px; }
+  .sw.on { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 42%, transparent); }
+  #flash-list { max-width: 900px; }
+  .fl { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 10px; padding: 8px 11px;
+    border-bottom: 1px solid var(--border); font-size: 11.5px; }
+  .fl.imp { box-shadow: inset 2px 0 0 var(--accent); padding-left: 9px; }
+  .fl .t { font-family: var(--font-num); font-size: 9.5px; color: var(--faint); padding-top: 2px; }
+  .fl .c { line-height: 1.58; color: color-mix(in srgb, var(--fg) 84%, var(--muted)); }
+  .fl.imp .c { color: var(--fg); }
   .fl.fresh { animation: fresh 2.4s ease-out; }
-  @keyframes fresh { from { background: color-mix(in srgb, var(--gold) 16%, transparent); } to { background: transparent; } }
-  #flash-list { max-width: 880px; }
-  .more { display: block; width: 100%; margin-top: 6px; padding: 8px; border-radius: 10px; border: 1px dashed var(--border); color: var(--muted); text-align: center; }
+  @keyframes fresh { from { background: color-mix(in srgb, var(--accent) 14%, transparent); } to { background: transparent; } }
+  .more { display: block; width: 100%; margin-top: 7px; padding: 7px; border-radius: 6px;
+    border: 1px dashed var(--border); color: var(--muted); text-align: center; font-size: 11px; }
+  .more:hover { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 42%, transparent); }
 
   /* 设置 */
-  .set { display: grid; gap: 12px; max-width: 640px; }
-  .set h2 { margin-bottom: 10px; font-size: 13px; font-weight: 650; }
-  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .row + .row { margin-top: 10px; }
-  .inp { flex: 1; min-width: 180px; height: 34px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); font: inherit; outline: none; }
+  .set { display: grid; gap: 10px; max-width: 660px; }
+  .set .card { padding: 13px 15px; }
+  .set h2 { margin-bottom: 9px; font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); }
+  .row2 { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+  .inp { flex: 1; min-width: 160px; height: 30px; padding: 0 9px; border-radius: 6px;
+    border: 1px solid var(--border); background: var(--bg); color: var(--fg); font: inherit; font-size: 11.5px; outline: none; }
   .inp:focus { border-color: var(--accent); }
-  select.inp { flex: 0 1 220px; min-width: 0; }
-  .btn { height: 34px; padding: 0 14px; border-radius: 10px; background: var(--fg); color: var(--bg); font-weight: 600; white-space: nowrap; }
-  .btn:disabled { opacity: .5; cursor: default; }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .chip { display: inline-flex; align-items: center; gap: 2px; height: 28px; padding: 0 4px 0 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); font-size: 12px; }
-  .chip b { margin-right: 4px; color: var(--muted); font-size: 11px; font-weight: 400; }
-  .chip.x { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; color: var(--muted); }
-  .chip.x:hover { background: var(--bg); color: var(--fg); }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--flat); }
-  .dot.ok { background: var(--down); } .dot.bad { background: var(--up); }
-  .state { display: flex; align-items: center; gap: 8px; }
-  .hint { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); }
-  .link { border: 0; background: none; color: var(--accent); font: inherit; font-size: 12px; text-decoration: underline; text-underline-offset: 2px; padding: 0; cursor: pointer; }
-  .link:hover { opacity: .8; }
+  select.inp { flex: 0 1 210px; min-width: 0; }
+  .btn { height: 30px; padding: 0 12px; border-radius: 6px; background: var(--fg); color: var(--bg); font-weight: 600; font-size: 11.5px; }
+  .btn:disabled { opacity: .42; cursor: default; }
+  .state { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; font-size: 11.5px; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--flat); }
+  .dot.ok { background: var(--down); box-shadow: 0 0 5px var(--down); }
+  .dot.bad { background: var(--up); box-shadow: 0 0 5px var(--up); }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; }
+  .chip { display: inline-flex; align-items: center; gap: 2px; height: 24px; padding: 0 3px 0 8px;
+    border-radius: 5px; border: 1px solid var(--border); background: var(--bg); font-size: 11px; }
+  .chip b { margin-right: 3px; color: var(--muted); font-size: 9.5px; font-weight: 400; font-family: var(--font-num); }
+  .chip .x { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 4px; color: var(--muted); }
+  .chip .x:hover { background: var(--surface-2); color: var(--fg); }
+  .hint { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); font-size: 10.5px; color: var(--muted); line-height: 1.55; }
+  .link { border: 0; background: none; color: var(--accent); font: inherit; font-size: 10.5px;
+    text-decoration: underline; text-underline-offset: 2px; padding: 0; cursor: pointer; }
+  .cd { font-size: 10.5px; color: var(--muted); }
+  .srcs { display: grid; gap: 5px; }
+  .srcrow { display: flex; align-items: center; gap: 7px; font-size: 11px; }
+  .srcrow .nm { min-width: 62px; font-weight: 500; }
+  .srcrow .cap { color: var(--muted); font-size: 9.5px; font-family: var(--font-num); }
 
-  #toast { position: fixed; left: 50%; bottom: 24px; z-index: 9; padding: 8px 14px; border-radius: 10px; background: var(--fg); color: var(--bg); font-size: 12px; opacity: 0; pointer-events: none; transform: translate(-50%, 12px); transition: .2s; }
+  #toast { position: fixed; left: 50%; bottom: 20px; z-index: 9; padding: 7px 12px; border-radius: 6px;
+    background: var(--fg); color: var(--bg); font-size: 11px; opacity: 0; pointer-events: none;
+    transform: translate(-50%, 10px); transition: .2s; }
   #toast.show { opacity: 1; transform: translate(-50%, 0); }
 </style>
+
 </head>
 <body>
 <div class="wrap">
   <header class="bar">
+    <span class="brand">金十行情</span>
     <nav class="seg" id="tabs">
       <button data-tab="quotes">行情</button>
       <button data-tab="calendar">日历</button>
@@ -213,6 +302,7 @@
   var calSig = "", flashSig = "";
   var ro = null;
 
+  var CAP_NAMES = { quote: "行情", kline: "分时", calendar: "日历", flash: "快讯", searchFlash: "快讯" };
   var NAMES = { XAUUSD: "现货黄金", XAGUSD: "现货白银", USOIL: "WTI原油", UKOIL: "布伦特原油",
     USDJPY: "美元/日元", USDCNH: "美元/人民币", EURUSD: "欧元/美元", GBPUSD: "英镑/美元",
     AUDUSD: "澳元/美元", USDCAD: "美元/加元", USDCHF: "美元/瑞郎", NZDUSD: "纽元/美元",
@@ -284,8 +374,21 @@
   }
   function renderNotice() {
     var s = D.snap, html = "";
-    if (s && !s.hasJin10) html = '<div class="notice"><span>行情由新浪免费源提供（无需 Key）。填 jin10 Token 可解锁财经日历与快讯。</span><button data-go="settings">去设置</button></div>';
-    else if (s && s.quota) html = '<div class="notice"><span>jin10 今日额度已用尽 · 行情改由' + (s.quoteSource === "sina" ? "新浪" : "缓存") + '提供，日历与快讯用缓存，' + new Date(s.quota.until).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }) + '恢复。</span><button data-url="https://mcp.jin10.com/app/">升级额度</button></div>';
+    if (s && !s.hasJin10) html = '<div class="notice"><span>行情与快讯由免费源提供（无需 Key）。填 jin10 Token 可解锁财经日历。</span><button data-go="settings">去设置</button></div>';
+    else if (s && s.quota) {
+      // 额度按工具计：只提示与当前页相关的能力，其余页不被打扰
+      var caps = (s.quota.caps || []).map(function (c) { return CAP_NAMES[c] || c; });
+      var pageCaps = S.tab === "calendar" ? ["日历"] : S.tab === "flash" ? ["快讯"] : ["行情", "分时", "日历", "快讯"];
+      var shown = caps.filter(function (c) { return pageCaps.indexOf(c) >= 0; });
+      if (shown.length) {
+        var fallback = [];
+        if (shown.indexOf("行情") >= 0 || shown.indexOf("分时") >= 0) fallback.push("行情改由" + (s.quoteSource === "sina" ? "新浪" : "缓存") + "提供");
+        if (shown.indexOf("快讯") >= 0) fallback.push("快讯改由东方财富提供");
+        if (shown.indexOf("日历") >= 0) fallback.push("日历显示缓存");
+        html = '<div class="notice"><span>jin10 今日' + shown.join(" / ") + '额度已用尽' + (fallback.length ? " · " + fallback.join("，") : "") + '。' +
+          new Date(s.quota.until).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }) + ' 自动恢复。</span><button data-url="https://mcp.jin10.com/app/">升级额度</button></div>';
+      }
+    }
     else if (s && s.error && !s.at) html = '<div class="notice"><span>' + esc(s.error) + '</span><button data-go="settings">去设置</button></div>';
     $("#notice").innerHTML = html;
     // 额度提示的「升级额度」外链
@@ -399,10 +502,12 @@
 
     // 网格与价格刻度
     var step = niceStep((y1 - y0) / 4), tickD = Math.max(0, Math.min(4, -Math.floor(Math.log10(step))));
+    var lastBar = bars[bars.length - 1], lastY = Y(lastBar.c);
     g.font = "11px " + FONT; g.textBaseline = "middle"; g.lineWidth = 1; g.strokeStyle = C.border;
     for (var v = Math.ceil(y0 / step) * step; v <= y1 + step / 2; v += step) {
       var gy = Y(v);
       g.beginPath(); g.moveTo(padL, gy); g.lineTo(padL + W, gy); g.stroke();
+      if (Math.abs(gy - lastY) < 12) continue;   // 让位给最新价标签
       g.fillStyle = C.muted; g.textAlign = "left"; g.fillText(v.toFixed(tickD), padL + W + 8, gy);
     }
     // 时间刻度
@@ -433,11 +538,19 @@
       g.strokeStyle = line; g.lineWidth = 1.6; g.lineJoin = "round"; g.stroke();
     }
 
-    // 区间高低点
+    // 区间高低点：太靠近最新价标签时不画，避免叠字
     g.textBaseline = "middle";
-    g.fillStyle = C.muted; g.textAlign = "left";
-    g.fillText("高 " + hi.toFixed(d), Math.min(X(bars[iHi].t) + 6, padL + W - 52), Y(hi) + 10);
-    g.fillText("低 " + lo.toFixed(d), Math.min(X(bars[iLo].t) + 6, padL + W - 52), Y(lo) - 10);
+    g.fillStyle = C.muted;
+    var lastY0 = Y(bars[bars.length - 1].c);
+    var mark = function (label, i, p, dy) {
+      var x = X(bars[i].t), w = g.measureText(label).width;
+      if (x + w > padL + W - 58 && Math.abs(Y(p) - lastY0) < 26) return;
+      var right = x + 6 + w > padL + W - 4;
+      g.textAlign = right ? "right" : "left";
+      g.fillText(label, right ? Math.max(padL + 4, x - 6) : Math.min(x + 6, padL + W - w - 4), Y(p) + dy);
+    };
+    mark("高 " + hi.toFixed(d), iHi, hi, 10);
+    mark("低 " + lo.toFixed(d), iLo, lo, -10);
 
     // 最新价
     var last = bars[bars.length - 1], ly = Y(last.c), txt = last.c.toFixed(d);
@@ -514,10 +627,12 @@
     var tag = opts.tag ? '<span class="tag ' + (e.impact === "利多" ? "up" : e.impact === "利空" ? "down" : "mute") + '">' + esc(released ? e.impact : "待公布") + "</span>" : "";
     return '<div class="ev' + (soon ? " soon" : "") + '">' + head + title + '<div class="v">' + vals + "</div>" + tag + "</div>";
   }
+  // 日历能力是否被熔断（行情额度用尽不影响日历）
+  function calQuota() { return !!(D.snap && D.snap.quota && (D.snap.quota.caps || ["calendar"]).indexOf("calendar") >= 0); }
   function renderSide() {
     var nextEl = $("#next"); if (!nextEl) return;   // 仅行情页有右栏
     var list = upcoming(4), nx = list[0];
-    nextEl.innerHTML = !D.snap || !D.snap.hasJin10 ? '<h2>下一重磅</h2><div class="cd">' + (D.snap && D.snap.quota ? "jin10 额度用尽" : "配置 Key 后显示") + '</div>'
+    nextEl.innerHTML = !D.snap || !D.snap.hasJin10 ? '<h2>下一重磅</h2><div class="cd">' + (calQuota() ? "jin10 日历额度用尽" : "配置 Key 后显示") + '</div>'
       : !D.cal ? '<h2>下一重磅</h2><div class="cd">加载中…</div>'
       : !nx ? '<h2>下一重磅</h2><div class="cd">本周已无 ★★★★ 以上数据</div>'
       : '<h2>下一重磅 <span class="stars">' + stars(nx.star) + '</span></h2>' +
@@ -525,7 +640,9 @@
         '<div class="title">' + esc(nx.title) + '</div><div class="meta"><span>预期 ' + esc(nx.consensus ?? "--") + '</span><span>前值 ' + esc(nx.previous ?? "--") + "</span></div>";
     var today = bj().slice(0, 10), now = bj();
     var rows = ((D.cal && D.cal.events) || []).filter(function (e) { return e.star >= 3 && e.time.slice(0, 10) === today; }).sort(function (a, b) { return a.time < b.time ? -1 : 1; });
-    $("#today").innerHTML = !D.cal ? "" : rows.length ? rows.map(function (e) { return eventRow(e, { compact: true }); }).join("") : '<div class="cd">今天没有 ★★★ 以上数据</div>';
+    $("#today").innerHTML = !D.cal ? '<div class="cd">' + (calQuota() ? "jin10 日历额度用尽" : "加载中…") + "</div>"
+      : rows.length ? rows.map(function (e) { return eventRow(e, { compact: true }); }).join("")
+      : '<div class="cd">' + (calQuota() ? "jin10 日历额度用尽" : "今天没有 ★★★ 以上数据") + "</div>";
   }
 
   function quotesPane() {
@@ -596,7 +713,9 @@
     if (sig === calSig) { renderCalNext(); return; }
     calSig = sig;
     var scopeName = { today: "今天", tomorrow: "明天", week: "本周" }[S.calScope];
-    list.innerHTML = !D.snap || !D.snap.hasJin10 ? '<div class="empty">' + (D.snap && D.snap.quota ? "jin10 额度用尽，日历为缓存" : "配置 Key 后显示财经日历") + '</div>'
+    var quota = calQuota();
+    list.innerHTML = !D.snap || !D.snap.hasJin10 ? '<div class="empty">配置 Key 后显示财经日历</div>'
+      : quota && !rows.length ? '<div class="empty">jin10 今日额度用尽，日历没有缓存可用，' + (D.snap.quota.until ? new Date(D.snap.quota.until).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }) : "明日 0 点") + ' 恢复</div>'
       : !D.cal ? '<div class="empty">加载中…</div>'
       : html ? '<div class="cal">' + html + "</div>" : '<div class="empty">' + scopeName + "没有符合条件的数据</div>";
     renderCalNext();
@@ -618,8 +737,10 @@
   }
   async function loadCalendar() {
     if (!D.snap || !D.snap.hasJin10) { renderCalendar(); renderSide(); return; }
+    // 只有日历能力本身被熔断时才停止请求（行情额度用尽不影响日历）
+    if (calQuota() && !(D.cal && (D.cal.events || []).length)) { renderCalendar(); renderSide(); return; }
     if (D.cal && Date.now() - D.calAt < 60000) { renderCalendar(); return; }
-    var r = await call("calendar", {}, "cal");
+    var r = await call("calendar", {}, "cal").catch(function () { return null; });
     if (!r) return;
     D.cal = r; D.calAt = Date.now();
     renderCalendar(); renderSide();
@@ -632,7 +753,7 @@
     var items = f.items;
     if (S.flashImportant) items = items.filter(function (x) { return x.important; });
     // 内容没变就不重绘，避免打断滚动与选中
-    var sig = items.length + "#" + (items[0] ? items[0].time + items[0].content : "") + (items[items.length - 1] ? items[items.length - 1].time : "") + !!(D.snap && D.snap.hasJin10);
+    var sig = items.length + "#" + (items[0] ? items[0].time + items[0].content : "") + (items[items.length - 1] ? items[items.length - 1].time : "") + (f.source || "");
     if (sig === flashSig) return;
     flashSig = sig;
     var seen = D.flashSeen;   // 首次渲染不闪，之后只闪新条目
@@ -651,12 +772,12 @@
     });
   }
   async function loadFlash(more) {
-    if (!D.snap || !D.snap.hasJin10) { $("#flash-list").innerHTML = '<div class="empty">' + (D.snap && D.snap.quota ? "jin10 额度用尽，快讯为缓存" : "配置 Key 后显示快讯") + '</div>'; return; }
-    var r = await call("flash", more ? { more: true } : S.flashKw ? { keyword: S.flashKw } : {}, "flash");
+    var r = await call("flash", more ? { more: true } : S.flashKw ? { keyword: S.flashKw } : {}, "flash").catch(function (e) { return { error: e.message || String(e), items: [] }; });
     if (!r) return;
+    if (r.error) { $("#flash-list").innerHTML = '<div class="empty">' + esc(r.error) + "</div>"; return; }
     if (more && D.flash) {
       r.items.forEach(function (x) { knownFlash[x.time + x.content] = 1; });   // 追加的旧条目不闪
-      D.flash = { items: D.flash.items.concat(r.items), hasMore: r.hasMore };
+      D.flash = { items: D.flash.items.concat(r.items), hasMore: r.hasMore, source: r.source };
     } else D.flash = r;
     renderFlash();
   }
@@ -685,10 +806,7 @@
     var chipOpts = st.watchlist.indexOf(st.chip) >= 0 ? st.watchlist : st.watchlist.concat(st.chip);
     $("#main").innerHTML =
       '<section id="p-settings" class="set">' +
-        '<article class="card"><h2>数据源</h2><div class="state"><span class="dot ' + (D.snap && D.snap.hasJin10 ? (D.snap.error ? "bad" : "ok") : "") + '"></span><span>' +
-          (D.snap && D.snap.quota ? "今日额度已用完，缓存数据仍可查看"
-            : D.snap && D.snap.hasJin10 ? "已配置 " + esc(st.key_hint || "")
-            : "尚未配置 jin10 API Key") + '</span></div>' +
+        '<article class="card"><h2>数据源</h2><div class="state" id="src-state">' + sourceStateHtml() + '</div>' +
           '<div class="row"><input class="inp" id="key" type="password" placeholder="粘贴 Bearer Token（sk-…）" autocomplete="off"><button class="btn" id="key-save" disabled>保存</button></div>' +
           '<div class="row hint"><span class="cd">还没有 Token？到金十开放平台申请（需登录金十账号）</span><button class="link" id="get-token">mcp.jin10.com/app</button></div></article>' +
         '<article class="card"><h2>输入框状态位</h2><div class="row"><select class="inp" id="chip">' +
@@ -741,6 +859,7 @@
     S.tab = tab; persist();
     $$("#tabs button").forEach(function (b) { b.classList.toggle("on", b.dataset.tab === tab); });
     $("#gear").classList.toggle("on", tab === "settings");
+    renderNotice();   // 提示条按当前页过滤额度信息
     if (tab === "quotes") { quotesPane(); loadChart(); loadCalendar(); }
     else if (tab === "calendar") { calendarPane(); loadCalendar(); }
     else if (tab === "flash") { flashPane(); }
@@ -756,6 +875,22 @@
     if (S.tab === "quotes") { renderTicker(); loadChart(); loadCalendar(); }
     else if (S.tab === "calendar") { loadCalendar(); }
     else if (S.tab === "flash") { loadFlash(false); }
+    else if (S.tab === "settings") { renderSettingsState(); }
+  }
+
+  // 设置页里依赖快照的状态块：快照更新时局部刷新，避免整页重建打断输入
+  function renderSettingsState() {
+    var el = $("#src-state"); if (!el) return;
+    el.innerHTML = sourceStateHtml();
+  }
+  function sourceStateHtml() {
+    var st = D.settings || {};
+    var dot = D.snap && D.snap.hasJin10 ? (D.snap.error ? "bad" : "ok") : "";
+    var text = D.snap && D.snap.quota
+      ? "jin10 的 " + ((D.snap.quota.caps || []).length ? (D.snap.quota.caps || []).map(function (c) { return CAP_NAMES[c] || c; }).join(" / ") : "部分") + " 额度今日已用完，其余功能与缓存仍可用"
+      : D.snap && D.snap.hasJin10 ? "已配置 " + esc(st.key_hint || "")
+      : "尚未配置 jin10 API Key（行情与快讯走免费源）";
+    return '<span class="dot ' + dot + '"></span><span>' + text + "</span>";
   }
 
   $("#gear").innerHTML = ICON.gear;
