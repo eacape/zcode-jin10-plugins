@@ -59,8 +59,26 @@ const page = (q) => {
   let view = readFileSync(join(root, "view", "market.html"), "utf8");   // 每次请求重读，改完刷新即可
   // 设置页在真实启动时会被跳过（不持久化），测试台允许直接进入
   if (q.get("tab") === "settings") view = view.replace('go(S.tab === "settings" ? "quotes" : S.tab)', "go(S.tab)");
+  if (q.get("probe") === "1") {
+    // 探针注入到视图 DOM 里，结果直接写在 <title>，配合 headless --dump-dom 读取
+    view = view.replace("</body>", `<pre id="probe" style="font:11px monospace;white-space:pre-wrap;padding:8px"></pre>
+<script>
+setTimeout(function () {
+  var pick = [".wrap", "#main", ".qgrid", ".side", ".side .card", "#today", ".ev", ".ev .body", ".ev .title", "#ticker", "#notice"];
+  var rows = pick.map(function (sel) {
+    var el = document.querySelector(sel); if (!el) return sel + ": none";
+    var r = el.getBoundingClientRect();
+    return sel + " w=" + r.width.toFixed(1) + " x=" + r.x.toFixed(1) + " right=" + r.right.toFixed(1) + " scroll=" + el.scrollWidth + "/" + el.clientWidth;
+  });
+  rows.unshift("viewport=" + innerWidth + " doc=" + document.documentElement.scrollWidth + "/" + document.documentElement.clientWidth);
+  document.getElementById("probe").textContent = "PROBE " + rows.join("\\n");
+}, 5000);
+</script></body>`);
+  }
   const src = view.replace("<head>", "<head>" + mock(theme, state)).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
   const links = (label, qs) => `<a href="/?${new URLSearchParams({ theme, width, mode, ...qs })}">${label}</a>`;
+  // raw=1：直接输出视图本身（不套 iframe），用于布局探针与 --dump-dom
+  if (q.get("raw") === "1") return view.replace("<head>", "<head>" + mock(theme, state));
   if (bare) return `<!doctype html><html><head><meta charset="utf-8"><title>jin10-market</title>
 <style>html,body{margin:0;background:#0c0d0f}iframe{display:block;width:${width}px;height:100vh;border:0}</style></head><body>
 <iframe id="fr" srcdoc="${src}"></iframe></body></html>`;

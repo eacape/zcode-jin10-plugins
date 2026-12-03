@@ -103,6 +103,7 @@
   /* 主区 */
   .qgrid { display: grid; gap: 11px; grid-template-columns: minmax(0, 1fr); }
   @media (min-width: 880px) { .qgrid { grid-template-columns: minmax(0, 2.15fr) minmax(290px, 1fr); align-items: start; } }
+  .qgrid > * { min-width: 0; }   /* 同上：防止子项按内容撑破栅格 */
   .card { padding: 0; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); }
   .side > .card + .card { margin-top: 11px; }
 
@@ -160,6 +161,7 @@
   /* 数据行 */
   .ev { display: grid; grid-template-columns: 34px 42px minmax(0, 1fr) auto; gap: 6px; align-items: baseline;
     padding: 6px 13px; font-size: 11px; }
+  .ev > * { min-width: 0; }   /* 网格项默认 min-width:auto，单行内容会撑破列宽 */
   .ev + .ev { border-top: 1px solid rgba(255, 255, 255, .04); }
   html[data-theme="light"] .ev + .ev { border-top-color: var(--border); }
   .ev.compact { grid-template-columns: 34px 42px minmax(0, 1fr); }
@@ -168,7 +170,7 @@
   .ev .t { font-family: var(--font-num); font-size: 9.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
   .ev.soon .t { color: var(--accent); font-weight: 600; }
   .ev .title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); }
-  .ev .v { display: flex; flex-wrap: wrap; gap: 0 9px; font-family: var(--font-num); font-size: 9.5px; color: var(--faint); font-variant-numeric: tabular-nums; }
+  .ev .v { display: flex; flex-wrap: wrap; gap: 0 9px; font-family: var(--font-num); font-size: 9.5px; color: var(--faint); font-variant-numeric: tabular-nums; min-width: 0; }
   .ev .v b { color: var(--fg); font-weight: 400; }
   .ev .stars { font-size: 7.5px; }
   .tag { padding: 0 5px; border-radius: 3px; font-size: 9.5px; font-family: var(--font-num); }
