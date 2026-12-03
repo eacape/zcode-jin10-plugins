@@ -61,5 +61,32 @@ const near = (a, b, eps = 0.02) => a != null && Math.abs(a - b) <= eps;
   ok("sina：原油分钟线声明支持", s.can("USOIL", "kline") && s.can("UKOIL", "kline"));
 }
 
+// 腾讯源：A股/恒指/美指行情 + 分时/K线，让上证等指数不烧 jin10 额度
+{
+  const { TencentSource } = await import("../src/sources/tencent.mjs");
+  const t = new TencentSource();
+  ok("tencent：能力声明", t.can("000001", "quote") && t.can("000001", "kline") && !t.can("XAUUSD", "quote"));
+  try {
+    const q = await t.quote("000001");
+    ok("tencent：上证行情", q.price > 2000 && Math.abs(q.changePercent) < 10, `${q.price} ${q.changePercent}%`);
+    ok("tencent：上证涨跌幅量级合理", Math.abs(q.changePercent) < 3, `${q.changePercent}%`);
+  } catch (e) { ok("tencent：上证行情", false, e.message); }
+  try {
+    const k = await t.kline("000001", 240);
+    const bars = k.klines;
+    const span = bars.length > 1 ? Math.round((bars[bars.length - 1].time - bars[0].time) / 60) : 0;
+    ok("tencent：上证 5 分钟线 ≥240 根（可拼 4 时档）", bars.length >= 240, `${bars.length} 根 / 跨度 ${Math.round(span / 60 / 6.5)} 个交易日`);
+  } catch (e) { ok("tencent：上证 5 分钟线", false, e.message); }
+  try {
+    const k = await t.kline("HSI", 60);
+    // 测试传 count=60，腾讯按请求截取，返回 60 根即正确
+    ok("tencent：恒指分时（当日，按请求条数返回）", k.klines.length > 0 && k.klines.length <= 60, `${k.klines.length} 根`);
+  } catch (e) { ok("tencent：恒指分时", false, e.message); }
+  try {
+    await t.quote("XAUUSD");
+    ok("tencent：不支持黄金（应抛错）", false, "竟然成功了");
+  } catch { ok("tencent：不支持黄金（应抛错）", true); }
+}
+
 console.log(`\n${pass.length} passed, ${fail.length} failed`);
 process.exit(fail.length ? 1 : 0);

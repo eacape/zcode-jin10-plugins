@@ -5,6 +5,7 @@
 import { SourceError } from "./base.mjs";
 import { Jin10Source } from "./jin10.mjs";
 import { SinaSource } from "./sina.mjs";
+import { TencentSource } from "./tencent.mjs";
 import { EastmoneySource } from "./eastmoney.mjs";
 
 export class SourceManager {
@@ -22,6 +23,7 @@ export class SourceManager {
     // mock 模式只留 jin10 的假数据，不挂免费源：否则免费源优先级更高，测试会打真实网络
     if (!mock) {
       this.#sources.push({ src: new SinaSource(), disabled: new Map() });
+      this.#sources.push({ src: new TencentSource(), disabled: new Map() });
       this.#sources.push({ src: new EastmoneySource(), disabled: new Map() });
     }
     this.#sort();

@@ -19,7 +19,7 @@ export const CODES = [
   { code: "000001", name: "上证指数" }, { code: "000300", name: "沪深300" },
   { code: "399001", name: "深证成指" }, { code: "399006", name: "创业板指" },
   { code: "HSI", name: "恒生指数" }, { code: "N225", name: "日经225" },
-  { code: "DJI", name: "道琼斯" }, { code: "SPX", name: "标普500" },
+  { code: "DJI", name: "道琼斯" }, { code: "SPX", name: "标普500" }, { code: "NDX", name: "纳斯达克100" },
   { code: "FTSE", name: "富时100" }, { code: "GDAXI", name: "德国DAX30" },
   { code: "FCHI", name: "法国CAC40" }, { code: "KS11", name: "韩国KOSPI" },
   { code: "AXJO", name: "澳洲ASX200" }, { code: "BVSP", name: "巴西Bovespa" },
@@ -30,7 +30,7 @@ export const SHORT = {
   XAUUSD: "金", XAGUSD: "银", XPTUSD: "铂", XPDUSD: "钯", USOIL: "油", UKOIL: "布油",
   NGAS: "气", COPPER: "铜", USDJPY: "美日", USDCNH: "美CN", EURUSD: "欧美", GBPUSD: "镑美",
   AUDUSD: "澳美", USDCAD: "美加", USDCHF: "美瑞", NZDUSD: "纽美", USDHKD: "美港",
-  HSI: "恒指", N225: "日经", DJI: "道指", SPX: "标普", FTSE: "富时", GDAXI: "DAX",
+  HSI: "恒指", N225: "日经", DJI: "道指", SPX: "标普", NDX: "纳指", FTSE: "富时", GDAXI: "DAX",
   "000001": "上证", "000300": "沪深300", "399001": "深成", "399006": "创业板",
 };
 
