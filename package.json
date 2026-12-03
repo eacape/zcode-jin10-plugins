@@ -15,9 +15,10 @@
     "validate": "cd jin10-market && node scripts/validate.mjs",
     "smoke": "cd jin10-market && node scripts/smoke.mjs",
     "test:ext": "cd jin10-market && node scripts/test-extension.mjs",
-    "test": "pnpm build && pnpm validate && pnpm smoke && pnpm test:ext && pnpm test:activate",
+    "test": "pnpm build && pnpm validate && pnpm smoke && pnpm test:parsers && pnpm test:ext && pnpm test:activate",
     "harness": "cd jin10-market && node scripts/harness-server.mjs",
     "test:activate": "cd jin10-market && node scripts/repro-activate.mjs",
-    "package": "node scripts/package-release.mjs"
+    "package": "node scripts/package-release.mjs",
+    "test:parsers": "cd jin10-market && node scripts/test-parsers.mjs"
   }
 }

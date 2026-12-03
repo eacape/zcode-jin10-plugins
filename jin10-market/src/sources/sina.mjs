@@ -33,28 +33,34 @@ const MIN_SYMBOL = {
 // 按量级给合理小数位：股指 2 位、贵金属 2-3 位、汇率 4 位
 const decimalsFor = (p) => (p >= 1000 ? 2 : p >= 10 ? 2 : 4);
 
-// 新浪 hf_ 字段序（实测）：[0]现价,[3]昨结,[4]最高,[5]最低,[6]时间,[7]昨收,[12]日期,[13]名称
-function parseHf(raw, meta) {
+// 新浪 hf_ 字段序（实测多次核对）：
+//   [0]现价 [1]昨收 [2]现价 [3]今开 [4]最高 [5]最低 [6]时间 [7]昨收 [8]昨结 [12]日期 [13]名称
+// 注意：涨跌必须用 [7] 昨收算。[3] 是今日开盘价，误用它会把"今天涨了 2%"显示成"跌 0.01%"。
+export function parseHf(raw, meta) {
   const f = raw.split(",");
-  const price = n(f[0]), high = n(f[4]), low = n(f[5]), prev = n(f[3]) ?? n(f[7]);
+  const price = n(f[0]), high = n(f[4]), low = n(f[5]);
+  const open = n(f[3]), prev = n(f[7]) ?? n(f[1]);
   if (price == null) return null;
   return normalizeQuote({
     code: meta.code, name: meta.name, price,
-    open: prev ?? price, high: high ?? price, low: low ?? price,
+    open: open ?? prev ?? price, high: high ?? price, low: low ?? price,
     change: prev != null ? Number((price - prev).toFixed(4)) : null,
     changePercent: prev != null && prev !== 0 ? Number(((price - prev) / prev * 100).toFixed(2)) : null,
     volume: null, decimals: decimalsFor(price), time: `${f[12] ?? ""} ${f[6] ?? ""}`.trim(),
   });
 }
 
-// fx_s 字段序：时间,买价,卖价,昨收,?,中间价,最高,最低,现价,名称,...
-function parseFx(raw, meta) {
+// fx_s 字段序（实测）：[0]时间 [5]昨收 [6]最高 [7]最低 [8]现价 [9]名称 [10]涨跌"点" [11]涨跌幅(小数) [17]日期
+// 坑：[10] 的单位是"点"不是价格差（GBPUSD 给 -0.21 实际只跌 0.0026）；
+// [11] 大多数品种是小数比率，但日元给的是百分数（-0.42）。
+// 只有 [5] 昨收在所有品种上都稳定，涨跌一律用它算。
+export function parseFx(raw, meta) {
   const f = raw.split(",");
-  const price = n(f[8]), prev = n(f[3]);
+  const price = n(f[8]), prev = n(f[5]);
   if (price == null) return null;
   return normalizeQuote({
     code: meta.code, name: meta.name, price,
-    open: n(f[6]) ?? price, high: n(f[6]) ?? price, low: n(f[7]) ?? price,
+    open: prev ?? price, high: n(f[6]) ?? price, low: n(f[7]) ?? price,
     change: prev != null ? Number((price - prev).toFixed(4)) : null,
     changePercent: prev != null && prev !== 0 ? Number(((price - prev) / prev * 100).toFixed(2)) : null,
     volume: null, decimals: 4, time: `${f[17] ?? ""} ${f[0] ?? ""}`.trim(),
@@ -62,7 +68,7 @@ function parseFx(raw, meta) {
 }
 
 // rt_ 字段序：代码,名称,今开,昨收,最高,最低,现价,涨跌额,涨跌%,...,日期,时间
-function parseRt(raw, meta) {
+export function parseRt(raw, meta) {
   const f = raw.split(",");
   const price = n(f[6]), prev = n(f[3]);
   if (price == null) return null;
