@@ -385,6 +385,25 @@ export function createCore(deps) {
         return { at: st.flashAt, items: st.flash.slice(), hasMore: st.hasMore, source: st.flashSource };
       },
     },
+    refresh: {
+      description: "立即刷新行情（手动刷新，绕过各缓存 TTL）",
+      inputSchema: { type: "object", properties: { chart: { type: "boolean" }, flash: { type: "boolean" } } },
+      async run({ chart = true, flash = true } = {}) {
+        // 清掉 TTL 让下一次取数真的走网络，而不是读缓存
+        st.quotesAt = 0;
+        if (chart) st.chart.clear();
+        if (flash) st.flashAt = 0;
+        await tick();
+        const code = settings.chip;
+        return {
+          ok: true, at: st.quotesAt,
+          quotes: settings.watchlist.map((c) => st.quotes.get(c)).filter(Boolean).length,
+          chip: st.quotes.has(code) ? chipText(st.quotes.get(code)) : "",
+          chartAt: st.chart.get(code)?.at ?? null,
+          error: st.error || null,
+        };
+      },
+    },
     settings_get: {
       description: "读取插件设置",
       inputSchema: { type: "object", properties: {} },

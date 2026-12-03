@@ -61,7 +61,7 @@ const lastNav = (rec) => rec.slots.filter((s) => s.id === "nav").at(-1);
   ok("插槽作用域为 app", chip.scope === "app" && nav.scope === "app");
   ok("导航：tooltip 为摘要、badge 为数字或 null", (nav.patch.tooltip.includes("黄金") || nav.patch.tooltip.includes("XAUUSD") || nav.patch.tooltip === "金十行情") && (nav.patch.badge === null || typeof nav.patch.badge === "number"), `badge=${nav.patch.badge}`);
   ok("注册两个视图 + 一个命令", Object.keys(rec.views).sort().join() === "market,market-side" && typeof rec.commands["open-market"] === "function");
-  ok("视图入口与工具", rec.views.market.entry === "./view/market.html" && Object.keys(rec.views.market.tools).sort().join() === "ask_ai,calendar,chart,flash,settings_get,settings_set,snapshot,timeline");
+  ok("视图入口与工具", rec.views.market.entry === "./view/market.html" && Object.keys(rec.views.market.tools).sort().join() === "ask_ai,calendar,chart,flash,refresh,settings_get,settings_set,snapshot,timeline");
   ok("视图资源可读", typeof await rec.views.market.resources["ui://jin10-market/state"].read() === "string");
   {
     const a = await rec.views.market.tools.ask_ai.run({ prompt: "解读一下当前走势" });
@@ -96,6 +96,12 @@ const lastNav = (rec) => rec.slots.filter((s) => s.id === "nav").at(-1);
   ok("flash：首屏", n1 > 0 && fl.hasMore === true, `${n1} 条`);
   const fl2 = await t.flash.run({ more: true });
   ok("flash：加载更多后条数增加且无重复", fl2.items.length > n1 && new Set(fl2.items.map((f) => f.time + f.content)).size === fl2.items.length, `${n1} → ${fl2.items.length}`);
+  {
+    const before = await t.snapshot.run({});
+    const r = await t.refresh.run({ chart: true, flash: false });
+    ok("refresh：手动刷新返回 ok 且带时间戳", r.ok === true && typeof r.at === "number" && r.quotes > 0, `${r.quotes} 个品种 · ${r.chip}`);
+    ok("refresh：刷新后快照时间前进", (await t.snapshot.run({})).at >= before.at);
+  }
   // 1时/2时/4时 必须真的给出对应跨度的数据（回归：曾因源不吃游标只回 100 根）
   for (const m of [60, 120, 240]) {
     const c = await t.chart.run({ code: "XAUUSD", minutes: m });

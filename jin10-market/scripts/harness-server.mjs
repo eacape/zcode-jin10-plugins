@@ -74,6 +74,19 @@ setTimeout(function () {
     return origFetch.apply(this, arguments);
   };
   var sel = new URLSearchParams(location.search).get("sel") || "#ask";
+  if (sel === "#refresh") {
+    var origFetch2 = window.fetch;
+    window.fetch = function (u, o) {
+      try { log.push("tool=" + JSON.parse(o.body).name); } catch (e) {}
+      return origFetch2.apply(this, arguments);
+    };
+    document.querySelector("#refresh").click();
+    setTimeout(function () {
+      var t = document.querySelector("#toast");
+      document.getElementById("probe").textContent = "CLICK " + (t ? t.textContent : "-") + " || " + log.join(",");
+    }, 2200);
+    return;
+  }
   var btn = document.querySelector(sel);
   if (!btn) { document.getElementById("probe").textContent = "CLICK 找不到按钮"; return; }
   btn.click();

@@ -59,7 +59,8 @@
   /* 顶栏：紧凑，标题 + 状态点 + 图标 */
   .bar { display: flex; align-items: center; gap: 11px; padding: 13px 0 10px; border-bottom: 1px solid var(--border); }
   .bar .brand { font-size: 13px; font-weight: 650; letter-spacing: .02em; white-space: nowrap; }
-  .live { display: flex; align-items: center; gap: 5px; font-size: 10.5px; color: var(--muted); letter-spacing: .03em; white-space: nowrap; }
+  .live { display: flex; align-items: center; gap: 5px; font-size: 10.5px; color: var(--muted); letter-spacing: .03em; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .live i { width: 5px; height: 5px; border-radius: 50%; background: var(--down); box-shadow: 0 0 6px var(--down); }
   .live.ok i { animation: pulse 2.6s ease-out infinite; }
   .live.bad i { background: var(--up); box-shadow: 0 0 6px var(--up); }
@@ -135,6 +136,12 @@
   .cfoot { display: flex; align-items: center; gap: 10px; padding: 8px 15px; border-top: 1px solid var(--border);
     font-size: 10.5px; color: var(--faint); }
   @media (max-width: 520px) { .cfoot .ext { display: none; } }
+  @media (max-width: 470px) {
+    .bar { gap: 6px; }
+    .bar .brand { display: none; }          /* 页签已表明位置 */
+    .live span { display: none; }          /* 只留状态点，悬停看时间 */
+    .seg > button { padding: 4px 10px; }
+  }
   .ai { display: inline-flex; align-items: center; gap: 5px; height: 25px; padding: 0 10px; border-radius: 5px;
     border: 1px solid var(--border-2); background: var(--surface-2); font-size: 10.5px; white-space: nowrap; }
   .ai:hover { border-color: var(--accent); color: var(--accent); }
@@ -279,6 +286,9 @@
   .srcrow .cap { color: var(--muted); font-size: 9.5px; font-family: var(--font-num); }
   .srcrow .grow { margin-left: auto; color: var(--accent); }
 
+  .icon.spin svg { animation: spin .7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
   #toast { position: fixed; left: 50%; bottom: 20px; z-index: 9; padding: 7px 12px; border-radius: 6px;
     background: var(--fg); color: var(--bg); font-size: 11px; opacity: 0; pointer-events: none;
     transform: translate(-50%, 10px); transition: .2s; }
@@ -296,7 +306,8 @@
       <button data-tab="flash">快讯</button>
     </nav>
     <span class="grow"></span>
-    <span class="live" id="live"><i></i><span>连接中</span></span>
+    <span class="live" id="live" title="上次刷新时间"><i></i><span>连接中</span></span>
+    <button class="icon" id="refresh" title="刷新行情（⌘R）"></button>
     <button class="icon" id="gear" title="设置"></button>
   </header>
   <div id="notice"></div>
@@ -317,6 +328,7 @@
     x: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
     ext: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M7 7h10v10"/></svg>',
     ai: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>',
+    refresh: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>',
     spark: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>'
   };
 
@@ -1035,6 +1047,31 @@
 
   $("#gear").innerHTML = ICON.gear;
   $("#gear").onclick = function () { go(S.tab === "settings" ? "quotes" : "settings"); };
+
+  // 手动刷新：绕过后台 TTL，真的重新取一次行情与走势
+  var refreshing = false;
+  async function manualRefresh() {
+    if (refreshing) return;
+    refreshing = true;
+    var btn = $("#refresh");
+    btn.classList.add("spin");
+    try {
+      await call("refresh", { chart: true, flash: S.tab === "flash" }, "refresh");
+      await pull();
+      if (S.tab === "quotes") { renderTicker(); loadChart(); }
+      toast("已刷新 · " + hms(Date.now()));
+    } catch (e) {
+      toast("刷新失败：" + ((e && e.message) || e));
+    } finally {
+      refreshing = false;
+      btn.classList.remove("spin");
+    }
+  }
+  $("#refresh").innerHTML = ICON.refresh;
+  $("#refresh").onclick = manualRefresh;
+  document.addEventListener("keydown", function (e) {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "r") { e.preventDefault(); manualRefresh(); }
+  });
   $$("#tabs button").forEach(function (b) { b.onclick = function () { go(b.dataset.tab); }; });
   $("#notice").addEventListener("click", function (e) { var b = e.target.closest("[data-go]"); if (b) go(b.dataset.go); });
   setInterval(function () {
