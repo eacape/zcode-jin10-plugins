@@ -5,7 +5,7 @@ import { compactFlash } from "../shared/jin10.mjs";
 
 export class EastmoneySource extends SourceBase {
   name = "eastmoney";
-  priority = 5;
+  priority = 10;                      // 快讯优先用 jin10（有重磅标记与外链，一天仅 48 次），东财兜底
   capabilities = ["flash"];
 
   async flash(cursor) {

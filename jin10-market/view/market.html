@@ -272,10 +272,12 @@
   .link { border: 0; background: none; color: var(--accent); font: inherit; font-size: 10.5px;
     text-decoration: underline; text-underline-offset: 2px; padding: 0; cursor: pointer; }
   .cd { font-size: 10.5px; color: var(--muted); }
-  .srcs { display: grid; gap: 5px; }
-  .srcrow { display: flex; align-items: center; gap: 7px; font-size: 11px; }
-  .srcrow .nm { min-width: 62px; font-weight: 500; }
+  .srcs { display: grid; gap: 4px; margin: 9px 0 11px; padding: 8px 10px; border-radius: 6px;
+    border: 1px solid var(--border); background: var(--bg); }
+  .srcrow { display: flex; align-items: baseline; gap: 9px; font-size: 10.5px; }
+  .srcrow .nm { min-width: 66px; font-weight: 500; letter-spacing: .01em; }
   .srcrow .cap { color: var(--muted); font-size: 9.5px; font-family: var(--font-num); }
+  .srcrow .grow { margin-left: auto; color: var(--accent); }
 
   #toast { position: fixed; left: 50%; bottom: 20px; z-index: 9; padding: 7px 12px; border-radius: 6px;
     background: var(--fg); color: var(--bg); font-size: 11px; opacity: 0; pointer-events: none;
@@ -912,6 +914,7 @@
     $("#main").innerHTML =
       '<section id="p-settings" class="set">' +
         '<article class="card"><h2>数据源</h2><div class="state" id="src-state">' + sourceStateHtml() + '</div>' +
+          '<div id="src-list">' + sourcesHtml() + '</div>' +
           '<div class="row"><input class="inp" id="key" type="password" placeholder="粘贴 Bearer Token（sk-…）" autocomplete="off"><button class="btn" id="key-save" disabled>保存</button></div>' +
           '<div class="row hint"><span class="cd">还没有 Token？到金十开放平台申请（需登录金十账号）</span><button class="link" id="get-token">mcp.jin10.com/app</button></div></article>' +
         '<article class="card"><h2>输入框状态位</h2><div class="row"><select class="inp" id="chip">' +
@@ -985,8 +988,8 @@
 
   // 设置页里依赖快照的状态块：快照更新时局部刷新，避免整页重建打断输入
   function renderSettingsState() {
-    var el = $("#src-state"); if (!el) return;
-    el.innerHTML = sourceStateHtml();
+    var el = $("#src-state"); if (el) el.innerHTML = sourceStateHtml();
+    var list = $("#src-list"); if (list) list.innerHTML = sourcesHtml();
   }
   function sourceStateHtml() {
     var st = D.settings || {};
@@ -996,6 +999,21 @@
       : D.snap && D.snap.hasJin10 ? "已配置 " + esc(st.key_hint || "")
       : "尚未配置 jin10 API Key（行情与快讯走免费源）";
     return '<span class="dot ' + dot + '"></span><span>' + text + "</span>";
+  }
+  // 数据源与今日用量：行情/分时走免费源不计额度，只列真正会用 jin10 的能力
+  function sourcesHtml() {
+    var srcs = (D.snap && D.snap.sources) || [];
+    if (!srcs.length) return "";
+    var rows = srcs.map(function (x) {
+      var capText = (x.capabilities || []).map(function (c) { return CAP_NAMES[c] || c; }).join(" ");
+      var off = (x.disabledCaps || []).map(function (c) { return CAP_NAMES[c] || c; });
+      var used = (x.usage || []).filter(function (u) { return u.budget; })
+        .map(function (u) { return (CAP_NAMES[u.cap] || u.cap) + " " + u.n + "/" + u.budget; }).join(" · ");
+      return '<div class="srcrow"><span class="nm">' + esc(x.name) + (off.length ? ' <span class="tag mute">' + esc(off.join("/")) + " 已停</span>" : "") +
+        '</span><span class="cap">' + esc(capText) + "</span>" +
+        (used ? '<span class="cap grow num">' + esc(used) + "</span>" : "") + "</div>";
+    }).join("");
+    return '<div class="srcs">' + rows + "</div>";
   }
 
   $("#gear").innerHTML = ICON.gear;

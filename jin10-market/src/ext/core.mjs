@@ -231,7 +231,8 @@ export function createCore(deps) {
   async function ensureChart(code, minutes) {
     const pages = Math.max(1, Math.ceil(minutes / 100));
     const hit = st.chart.get(code);
-    if (hit && Date.now() - hit.at < CHART_TTL && hit.pages >= pages) return hit;
+    // 缓存的条数够用就复用，不因为切换 1时/2时/4时 重新翻页
+    if (hit && Date.now() - hit.at < CHART_TTL && (hit.bars?.length ?? 0) >= minutes) return hit;
     const bars = new Map();
     let cursor = Math.floor(Date.now() / 1000);
     for (let p = 0; p < pages; p++) {

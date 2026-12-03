@@ -15,7 +15,10 @@ const CA = 1e4; // 宿主超时
 const cfg = JSON.parse(readFileSync("/Users/yong/.zcode/cli/config.json", "utf8"));
 const options = cfg.plugins?.options?.[PLUGIN_ID] ?? {};
 // 测试默认用 mock key（不消耗每日额度）；JIN10_REAL_KEY=1 时用真实配置
-if (process.env.JIN10_REAL_KEY !== "1") options.api_key = "sk-mock-normal";
+if (process.env.JIN10_REAL_KEY !== "1") {
+  options.api_key = "sk-mock-normal";
+  process.env.JIN10_MOCK = "1";   // 让 SourceManager 只挂 mock jin10，不挂免费源（否则会打真实网络）
+}
 const manifest = JSON.parse(readFileSync(join(TARGET, ".zcode-plugin", "plugin.json"), "utf8"));
 const declared = {
   commands: new Set((manifest.extension?.contributes?.commands ?? []).map((c) => c.id)),

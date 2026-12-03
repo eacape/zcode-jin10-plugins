@@ -1,6 +1,6 @@
 {
   "name": "jin10-market",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "金十行情常驻状态位：三页签面板（行情/日历/快讯）。行情与快讯走免费源无需 Key，日历每日更新，jin10 额度按工具独立熔断。",
   "description_i18n": {
     "en": "Jin10 market ticker with a three-tab panel (quotes/calendar/flash). Quotes and flash news come from free feeds without a key; per-tool quota circuit breaking for jin10.",

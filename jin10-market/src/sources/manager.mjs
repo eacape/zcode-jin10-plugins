@@ -14,12 +14,16 @@ export class SourceManager {
 
   constructor({ apiKey, onQuota } = {}) {
     this.#onQuota = onQuota ?? null;
+    const mock = process.env.JIN10_MOCK === "1";
     // mock 环境下即使没有 Key 也注册 jin10（测试用）
-    if (apiKey || process.env.JIN10_MOCK === "1") {
+    if (apiKey || mock) {
       this.#sources.push({ src: new Jin10Source(apiKey || "sk-mock"), disabled: new Map() });
     }
-    this.#sources.push({ src: new SinaSource(), disabled: new Map() });
-    this.#sources.push({ src: new EastmoneySource(), disabled: new Map() });
+    // mock 模式只留 jin10 的假数据，不挂免费源：否则免费源优先级更高，测试会打真实网络
+    if (!mock) {
+      this.#sources.push({ src: new SinaSource(), disabled: new Map() });
+      this.#sources.push({ src: new EastmoneySource(), disabled: new Map() });
+    }
     this.#sort();
   }
 
@@ -36,6 +40,8 @@ export class SourceManager {
       name: s.src.name, priority: s.src.priority, capabilities: [...s.src.capabilities],
       disabledUntil: this.#offUntil(s),
       disabledCaps: [...s.disabled.entries()].filter(([, u]) => u > Date.now()).map(([c]) => c),
+      // jin10 暴露当日实际用量，设置页据此显示额度消耗
+      usage: s.src.usageInfo ?? null,
     }));
   }
 
@@ -67,6 +73,8 @@ export class SourceManager {
           this.#onQuota?.(src.name, method, e.message);
           continue;   // 免费源接手
         }
+        // 预算耗尽（silent）：静默落到下一源，不当成错误上报
+        if (e.code === "budget") continue;
         // 其它错误（网络/解析）：记录后继续回退
       }
     }

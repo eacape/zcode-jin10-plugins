@@ -76,7 +76,7 @@ function parseRt(raw, meta) {
 
 export class SinaSource extends SourceBase {
   name = "sina";
-  priority = 5;                       // 免费兜底，排在 jin10 之后
+  priority = 1;                       // 免费源优先：行情与分钟线不消耗 jin10 额度
   capabilities = ["quote", "kline"];
   supportsCodes = (code) => code in MAP;
 
