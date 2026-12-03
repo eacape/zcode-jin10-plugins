@@ -9,7 +9,7 @@
 | | |
 |---|---|
 | 插件 ID | `jin10-market` |
-| 版本 | 0.2.2 |
+| 版本 | 0.5.0 |
 | 许可 | MIT |
 | 申请 Token | <https://mcp.jin10.com/app/> |
 
