@@ -1,15 +1,17 @@
 // 扩展核心：行情缓存、状态位文案与视图工具。与宿主解耦，便于测试
 import {
-  createJin10, compactQuote, compactEvent, compactFlash, fmtPrice,
+  compactEvent, compactFlash, fmtPrice,
   CODES, DEFAULT_WATCHLIST, SHORT, nameOf, isQuotaError,
 } from "../shared/jin10.mjs";
+import { SourceManager } from "../sources/manager.mjs";
 
 export const STATE_URI = "ui://jin10-market/state";
-const CALENDAR_TTL = 10 * 60_000;   // 日历一天不变几次，10 分钟够了
-const FLASH_TTL = 90_000;           // 快讯 90 秒
-const CHART_TTL = 45_000;           // 分时图 45 秒（打开时手动刷新也行）
-const SPARK_TTL = 10 * 60_000;      // 迷你走势 10 分钟
-const CHIPS_TTL = 5 * 60_000;       // 非芯片品种 5 分钟
+// 频率策略（省额度）：行情走免费源高频；日历一天一次；快讯半小时一次
+const CALENDAR_TTL = 12 * 3600_000;   // 日历每天更新一次（到期后下次 tick 拉取）
+const FLASH_TTL = 30 * 60_000;        // 快讯每半小时一次
+const CHART_TTL = 30_000;             // 分时图 30 秒
+const SPARK_TTL = 10 * 60_000;        // 迷你走势 10 分钟（本地由行情拼，不额外请求）
+const CHIPS_TTL = 60_000;             // 免费源无额度压力，1 分钟
 const MAX_WATCH = 12;
 export const RANGES = [60, 120, 240];
 
@@ -66,7 +68,7 @@ export function createCore(deps) {
   const log = deps.log ?? noop;
   const listeners = new Set();
   const settings = { api_key: "", watchlist: [...DEFAULT_WATCHLIST], chip: "XAUUSD", refresh_sec: 30 };
-  let jin10 = createJin10({ apiKey: "" });
+  let sources = new SourceManager({ apiKey: "" });
   const st = {
     quotes: new Map(), quotesAt: 0, error: "",
     calendar: [], calendarAt: 0,
@@ -91,13 +93,10 @@ export function createCore(deps) {
   function emit() {
     const chipQ = st.quotes.get(settings.chip);
     let text, tooltip;
-    if (!settings.api_key) {
-      text = "行情 未配置 Key"; tooltip = "点击打开面板，填写 jin10 API Key";
-    } else if (quotaActive() && !chipQ) {
+    if (quotaActive() && !chipQ) {
       text = "行情 今日额度已用完"; tooltip = (st.error || "明日 0 点自动恢复").slice(0, 200);
     } else if (!chipQ) {
-      const badKey = /api key|API Key/i.test(st.error);
-      text = `行情 ${badKey ? "Key 无效" : "暂不可用"}`; tooltip = (st.error || "正在获取行情").slice(0, 200);
+      text = "行情 暂不可用"; tooltip = (st.error || "正在获取行情").slice(0, 200);
     } else {
       text = chipText(chipQ); tooltip = summaryTooltip(st.quotes, settings.chip);
     }
@@ -120,7 +119,7 @@ export function createCore(deps) {
       refresh_sec: clampRefresh(v.refresh_sec),
     };
     if (key !== settings.api_key) {
-      jin10.reset(); jin10 = createJin10({ apiKey: key });
+      sources = new SourceManager({ apiKey: key, onQuota: (name, msg) => markQuota(msg) });
       quota = { hit: false, until: 0 };          // 换 Key 后熔断重置（mock key 不受额度限制）
       st.quotes.clear(); st.quotesAt = 0; st.error = ""; st.calendar = []; st.calendarAt = 0;
       st.flash = []; st.flashAt = 0; st.chart.clear(); st.sparks.clear();
@@ -150,13 +149,11 @@ export function createCore(deps) {
     try {
       if (quotaActive()) { emit(); return; }   // 熔断中：不发任何请求
       await refreshQuotes();
-      if (settings.api_key) {
-        if (quotaActive()) return;             // 本轮触发熔断就到此为止
-        if (Date.now() - st.calendarAt > CALENDAR_TTL) await refreshCalendar().catch(noop);
-        if (active) {
-          if (Date.now() - st.flashAt > FLASH_TTL) await refreshFlash().catch(noop);
-          await ensureSparks().catch(noop);
-        }
+      if (quotaActive()) return;               // 本轮触发熔断就到此为止
+      if (Date.now() - st.calendarAt > CALENDAR_TTL) await refreshCalendar().catch(noop);
+      if (active) {
+        if (Date.now() - st.flashAt > FLASH_TTL) await refreshFlash().catch(noop);
+        await ensureSparks().catch(noop);
       }
     } catch (e) {
       if (isQuotaError(e.message)) markQuota(e.message);
@@ -168,7 +165,6 @@ export function createCore(deps) {
   // 芯片品种：每次 tick 都刷新（用户眼睛盯着的价格）
   // 其余自选：距上次成功超过 CHIPS_TTL 才刷新（省额度）
   async function refreshQuotes() {
-    if (!settings.api_key) { st.error = "未配置 API Key"; emit(); return; }
     const all = settings.watchlist.includes(settings.chip) ? settings.watchlist : [...settings.watchlist, settings.chip];
     const stale = all.filter((code) => {
       if (code === settings.chip) return true;
@@ -177,22 +173,23 @@ export function createCore(deps) {
     });
     if (!stale.length) { emit(); return; }
     const rows = await Promise.all(stale.map((code) =>
-      jin10.quote(code).then((q) => ({ ...compactQuote(q), at: Date.now() })).catch((e) => ({ code, error: e.message }))));
+      sources.quote(code).then(({ result, source }) => ({ ...result, at: Date.now(), source }))
+        .catch((e) => ({ code, error: e.message }))));
     let first = "";
     for (const r of rows) {
       if (r.error) {
         first ||= r.error;
         if (isQuotaError(r.error)) { markQuota(r.error); return; }
         st.quotes.delete(r.code);
-      } else st.quotes.set(r.code, r);
+      } else { st.quotes.set(r.code, r); st.quoteSource = r.source; }
     }
     st.error = first; st.quotesAt = Date.now();
     emit();
   }
 
   async function refreshCalendar() {
-    const rows = await jin10.calendar();
-    st.calendar = (rows ?? []).map(compactEvent); st.calendarAt = Date.now();
+    const { result: rows } = await sources.calendar().catch((e) => { noteError("calendar", e); return { result: [] }; });
+    st.calendar = rows ?? []; st.calendarAt = Date.now();
     emit();
   }
 
@@ -206,9 +203,9 @@ export function createCore(deps) {
   async function refreshFlash(more = false) {
     const cursor = more ? st.flashCursor : null;
     let data;
-    try { data = await jin10.flash(cursor); }
-    catch (e) { return noteError("flash", e); }
-    const items = (data.items ?? []).map(compactFlash);
+    try { data = (await sources.flash(cursor)).result; }
+    catch (e) { noteError("flash", e); return; }
+    const items = data.items ?? [];
     const seen = new Set(st.flash.map((f) => f.time + f.content));
     if (!more) { st.flash = []; seen.clear(); }
     for (const f of items) if (!seen.has(f.time + f.content)) { st.flash.push(f); seen.add(f.time + f.content); }
@@ -226,7 +223,7 @@ export function createCore(deps) {
     let cursor = Math.floor(Date.now() / 1000);
     for (let p = 0; p < pages; p++) {
       let k;
-      try { k = await jin10.kline(code, 100, cursor); }
+      try { k = (await sources.kline(code, 100, cursor)).result; }
       catch (e) { noteError("chart", e); break; }
       const list = k.klines ?? [];
       for (const b of list) bars.set(b.time, { t: b.time, o: +b.open, h: +b.high, l: +b.low, c: +b.close, v: +b.volume });
@@ -248,7 +245,7 @@ export function createCore(deps) {
       if (hit && Date.now() - hit.at < SPARK_TTL) return;
       const chart = st.chart.get(code);
       if (chart && Date.now() - chart.at < SPARK_TTL) { st.sparks.set(code, { closes: chart.bars.slice(-60).map((b) => b.c), at: chart.at }); return; }
-      const k = await jin10.kline(code, 60).catch((e) => { noteError("spark", e); return null; });
+      const k = await sources.kline(code, 60).then((r) => r.result).catch((e) => { noteError("spark", e); return null; });
       if (k) st.sparks.set(code, { closes: (k.klines ?? []).map((b) => +b.close).filter(Number.isFinite).reverse(), at: Date.now() });
     }));
   }
@@ -266,6 +263,43 @@ export function createCore(deps) {
 
   // 视图通过 window.zcode.callTool 调用的工具
   const tools = {
+    // A 形态专用：一次返回时间轴所需的全部数据（价格 + 今日数据 + 快讯）
+    timeline: {
+      description: "时间轴聚合数据：当前品种报价曲线、今日财经数据、最近快讯",
+      inputSchema: { type: "object", properties: { code: { type: "string" } } },
+      async run(input = {}) {
+        const code = input.code && settings.watchlist.includes(input.code) ? input.code : settings.chip;
+        // 日历：一天一次，过期则拉
+        if (Date.now() - st.calendarAt > CALENDAR_TTL) await refreshCalendar().catch(noop);
+        // 快讯：半小时一次
+        if (Date.now() - st.flashAt > FLASH_TTL) await refreshFlash().catch(noop);
+        const q = st.quotes.get(code) ?? null;
+        // 分时：优先用已缓存的分时数据当走势线
+        let spark = st.sparks.get(code)?.closes ?? null;
+        if ((!spark || !spark.length) && q) {
+          await ensureChart(code, 60).catch(noop);
+          spark = st.chart.get(code)?.bars.slice(-60).map((b) => b.c) ?? null;
+        }
+        const today = bjStamp().slice(0, 10);
+        const events = st.calendar
+          .filter((e) => e && e.time && e.star >= 3)
+          .filter((e) => e.time.slice(0, 10) >= today)
+          .slice(0, 14);
+        return {
+          code, quote: q ? { ...q, spark } : { code, name: nameOf(code), pending: true },
+          watchlist: settings.watchlist.map((c) => st.quotes.get(c) ?? { code: c, name: nameOf(c), pending: true }),
+          events,
+          flashes: st.flash.slice(0, 24),
+          today,
+          at: st.quotesAt,
+          quoteSource: st.quoteSource ?? null,
+          error: st.error,
+          hasJin10: sources.sourcesInfo.some((x) => x.name === "jin10"),
+          sources: sources.sourcesInfo,
+          quota: quotaActive() ? { until: quota.until, message: st.error } : null,
+        };
+      },
+    },
     snapshot: {
       description: "自选行情快照（含迷你走势）",
       inputSchema: { type: "object", properties: {} },
@@ -277,6 +311,8 @@ export function createCore(deps) {
         return {
           at: st.quotesAt, error: st.error, hasKey: hasKey(), chip: settings.chip,
           refresh_sec: settings.refresh_sec, quotes,
+          quoteSource: st.quoteSource ?? null,
+          sources: sources.sourcesInfo,
           quota: quotaActive() ? { until: quota.until, message: st.error } : null,
         };
       },
@@ -294,7 +330,7 @@ export function createCore(deps) {
       description: "本周财经日历",
       inputSchema: { type: "object", properties: {} },
       async run() {
-        if (hasKey() && Date.now() - st.calendarAt > CALENDAR_TTL) await refreshCalendar();
+        if (Date.now() - st.calendarAt > CALENDAR_TTL) await refreshCalendar();
         return { at: st.calendarAt, today: bjDay(), events: st.calendar };
       },
     },
@@ -302,10 +338,10 @@ export function createCore(deps) {
       description: "快讯：keyword 搜索；more 加载下一页",
       inputSchema: { type: "object", properties: { keyword: { type: "string" }, more: { type: "boolean" } } },
       async run({ keyword, more } = {}) {
-        if (!hasKey()) return { at: 0, items: [], hasMore: false, error: "未配置 API Key" };
+        if (!settings.api_key) return { at: st.flashAt, items: st.flash.slice(), hasMore: st.hasMore, error: "快讯需配置 jin10 API Key（新浪/东财不提供）" };
         const kw = (keyword ?? "").trim();
         if (kw) {
-          const rows = await jin10.searchFlash(kw);
+          const rows = (await sources.searchFlash(kw)).result;
           const items = (rows.items ?? rows.data ?? []).map(compactFlash).sort((a, b) => new Date(b.time) - new Date(a.time));
           return { at: Date.now(), items, hasMore: false };
         }
@@ -357,7 +393,7 @@ export function createCore(deps) {
       clearTimeout(timer);
       void tick();
     },
-    async stop() { stopped = true; clearTimeout(timer); await jin10.close().catch(noop); },
+    async stop() { stopped = true; clearTimeout(timer); },
     // 测试辅助
     _paint: emit,
   };
