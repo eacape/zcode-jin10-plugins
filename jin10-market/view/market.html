@@ -104,6 +104,7 @@
   .qgrid { display: grid; gap: 11px; grid-template-columns: minmax(0, 1fr); }
   @media (min-width: 880px) { .qgrid { grid-template-columns: minmax(0, 2.15fr) minmax(290px, 1fr); align-items: start; } }
   .qgrid > * { min-width: 0; }   /* 同上：防止子项按内容撑破栅格 */
+  .main-col { display: grid; gap: 11px; min-width: 0; }
   .card { padding: 0; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); }
   .side > .card + .card { margin-top: 11px; }
 
@@ -138,12 +139,12 @@
     border: 1px solid var(--border-2); background: var(--surface-2); font-size: 10.5px; white-space: nowrap; }
   .ai:hover { border-color: var(--accent); color: var(--accent); }
 
-  /* 右栏 */
-  .side h2 { display: flex; align-items: baseline; gap: 7px; padding: 10px 13px 7px; margin: 0;
+  /* 卡片标题（右栏与主栏的卡共用） */
+  .side h2, .card > h2 { display: flex; align-items: baseline; gap: 7px; padding: 10px 13px 7px; margin: 0;
     border-bottom: 1px solid var(--border); font-size: 11px; font-weight: 600; letter-spacing: .07em;
     text-transform: uppercase; color: var(--muted); }
-  .side h2 a { margin-left: auto; font-size: 10px; font-weight: 400; color: var(--faint); text-transform: none; letter-spacing: 0; cursor: pointer; }
-  .side h2 a:hover { color: var(--accent); }
+  .side h2 a, .card > h2 a { margin-left: auto; font-size: 10px; font-weight: 400; color: var(--faint); text-transform: none; letter-spacing: 0; cursor: pointer; }
+  .side h2 a:hover, .card > h2 a:hover { color: var(--accent); }
   .next { border-color: color-mix(in srgb, var(--accent) 38%, var(--border)); }
   .next h2 { color: var(--accent); border-bottom-color: color-mix(in srgb, var(--accent) 22%, var(--border)); }
   .next .when { padding: 11px 13px 0; display: flex; align-items: baseline; gap: 7px; }
@@ -223,6 +224,12 @@
   .more { display: block; width: 100%; margin-top: 7px; padding: 7px; border-radius: 6px;
     border: 1px dashed var(--border); color: var(--muted); text-align: center; font-size: 11px; }
   .more:hover { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 42%, transparent); }
+
+  /* 行情页下方的快讯卡：更多用不带底色的整行按钮 */
+  #quote-flash .fl:last-child { border-bottom: 0; }
+  #quote-flash .flist { padding: 0 0 2px; }
+  #quote-flash .more { margin: 0; padding: 8px 11px; border: 0; border-top: 1px solid var(--border); border-radius: 0; text-align: left; }
+  #quote-flash .more:hover { background: var(--surface-2); }
 
   /* 设置 */
   .set { display: grid; gap: 10px; max-width: 660px; }
@@ -652,11 +659,14 @@
   function quotesPane() {
     $("#main").innerHTML =
       '<section id="p-quotes"><div class="ticker" id="ticker"></div><div class="qgrid">' +
+        '<div class="main-col">' +
         '<article class="card"><header class="chead"><div class="sym"><h1 id="sym-name">—</h1><span class="code" id="sym-code"></span></div>' +
           '<div class="quote"><b class="price num" id="price">--</b><span class="chg num" id="chg"></span></div>' +
           '<div class="seg small" id="ranges">' + RANGES.map(function (r) { return '<button data-min="' + r[0] + '"' + (r[0] === S.minutes ? ' class="on"' : "") + ">" + r[1] + "</button>"; }).join("") + "</div></header>" +
           '<div class="kv" id="kv"></div><div class="plot" id="plot"><canvas id="cv"></canvas><div class="tip" id="tip"></div></div>' +
           '<footer class="cfoot"><span id="range-note" class="num"></span><span class="grow"></span><button class="ai" id="ask">' + ICON.ai + "让 AI 解读</button></footer></article>" +
+        '<article class="card" id="quote-flash"><h2>最新快讯<a id="all-flash">全部快讯</a></h2><div class="flist" id="quote-flash-list"></div></article>' +
+        "</div>" +
         '<aside class="side"><article class="card next" id="next"></article><article class="card"><h2>今日重磅 <span class="stars">★★★+</span><a id="all-cal">全部日历</a></h2><div id="today"></div></article></aside>' +
       "</div></section>";
     $$("#ranges button").forEach(function (b) {
@@ -671,10 +681,11 @@
     cv.addEventListener("pointerleave", function () { hover = null; draw(); });
     $("#ask").onclick = askAI;
     $("#all-cal").onclick = function () { S.calScope = "week"; go("calendar"); };
+    $("#all-flash").onclick = function () { go("flash"); };
     if (ro) ro.disconnect();
     ro = new ResizeObserver(function () { draw(); });
     ro.observe($("#plot"));
-    renderTicker(); renderChartHead(); draw(); renderSide();
+    renderTicker(); renderChartHead(); draw(); renderSide(); renderQuoteFlash();
   }
   async function askAI() {
     var q = quoteOf(S.selected), bars = (D.chart && D.chart.bars) || [];
@@ -751,6 +762,29 @@
   }
 
   // ---------- 快讯 ----------
+  // 单条快讯行：快讯页与行情页下方的快讯卡共用
+  function flashRow(x, seen) {
+    var key = x.time + x.content, isNew = seen && !knownFlash[key];
+    knownFlash[key] = 1;
+    return '<div class="fl' + (x.important ? " imp" : "") + (isNew ? " fresh" : "") + '"><span class="t num">' + hm(x.time) + '</span><span class="c">' + esc(x.content) + "</span>" +
+      (x.url ? '<a class="icon" data-url="' + esc(x.url) + '" title="在浏览器中打开">' + ICON.ext + "</a>" : "") + "</div>";
+  }
+  function bindFlashLinks(root) {
+    $$(root + " a[data-url]").forEach(function (a) {
+      a.onclick = function () { if (z.openExternal) z.openExternal({ href: a.dataset.url }); };
+    });
+  }
+  // 行情页「最新快讯」卡：只取最近几条，不带搜索与筛选
+  function renderQuoteFlash() {
+    var list = $("#quote-flash-list"); if (!list) return;
+    var f = D.flash;
+    if (!f) { list.innerHTML = '<div class="empty">加载中…</div>'; return; }
+    var items = (f.items || []).slice(0, 6);
+    list.innerHTML = items.length
+      ? items.map(function (x) { return flashRow(x, false); }).join("")
+      : '<div class="empty">' + (f.error ? esc(f.error) : "暂无快讯") + "</div>";
+    bindFlashLinks("#quote-flash-list");
+  }
   function renderFlash() {
     var f = D.flash, list = $("#flash-list"); if (!list) return;
     if (!f) { list.innerHTML = '<div class="empty">加载中…</div>'; return; }
@@ -761,29 +795,28 @@
     if (sig === flashSig) return;
     flashSig = sig;
     var seen = D.flashSeen;   // 首次渲染不闪，之后只闪新条目
-    var html = items.map(function (x) {
-      var key = x.time + x.content, isNew = seen && !knownFlash[key];
-      knownFlash[key] = 1;
-      return '<div class="fl' + (x.important ? " imp" : "") + (isNew ? " fresh" : "") + '"><span class="t num">' + hm(x.time) + '</span><span class="c">' + esc(x.content) + "</span>" +
-        (x.url ? '<a class="icon" data-url="' + esc(x.url) + '" title="在浏览器中打开">' + ICON.ext + "</a>" : "") + "</div>";
-    }).join("");
+    var html = items.map(function (x) { return flashRow(x, seen); }).join("");
     list.innerHTML = html || '<div class="empty">' + (S.flashKw ? "没有匹配「" + esc(S.flashKw) + "」的快讯" : S.flashImportant ? "暂无重磅快讯" : "暂无快讯") + "</div>";
     if (f.hasMore && !S.flashKw) list.insertAdjacentHTML("beforeend", '<button class="more" id="flash-more">加载更多</button>');
     D.flashSeen = 1;
     var more = $("#flash-more"); if (more) more.onclick = function () { more.disabled = true; loadFlash(true); };
-    $$("#flash-list a[data-url]").forEach(function (a) {
-      a.onclick = function () { if (z.openExternal) z.openExternal({ href: a.dataset.url }); };
-    });
+    bindFlashLinks("#flash-list");
   }
   async function loadFlash(more) {
     var r = await call("flash", more ? { more: true } : S.flashKw ? { keyword: S.flashKw } : {}, "flash").catch(function (e) { return { error: e.message || String(e), items: [] }; });
     if (!r) return;
-    if (r.error) { $("#flash-list").innerHTML = '<div class="empty">' + esc(r.error) + "</div>"; return; }
-    if (more && D.flash) {
+    if (r.error) {
+      var list = $("#flash-list");
+      if (list) list.innerHTML = '<div class="empty">' + esc(r.error) + "</div>";
+      D.flash = D.flash || { items: [], error: r.error };
+      renderQuoteFlash();
+      return;
+    }
+    if (more && D.flash && D.flash.items) {
       r.items.forEach(function (x) { knownFlash[x.time + x.content] = 1; });   // 追加的旧条目不闪
       D.flash = { items: D.flash.items.concat(r.items), hasMore: r.hasMore, source: r.source };
     } else D.flash = r;
-    renderFlash();
+    renderFlash(); renderQuoteFlash();
   }
   var searchTimer = null;
   function flashPane() {
@@ -864,7 +897,7 @@
     $$("#tabs button").forEach(function (b) { b.classList.toggle("on", b.dataset.tab === tab); });
     $("#gear").classList.toggle("on", tab === "settings");
     renderNotice();   // 提示条按当前页过滤额度信息
-    if (tab === "quotes") { quotesPane(); loadChart(); loadCalendar(); }
+    if (tab === "quotes") { quotesPane(); loadChart(); loadCalendar(); loadFlash(false); }
     else if (tab === "calendar") { calendarPane(); loadCalendar(); }
     else if (tab === "flash") { flashPane(); }
     else if (tab === "settings") { settingsPane(); }
@@ -876,7 +909,7 @@
     var codes = s.quotes.map(function (q) { return q.code; });
     if (codes.indexOf(S.selected) < 0) S.selected = codes.indexOf(s.chip) >= 0 ? s.chip : codes[0] || S.selected;
     renderLive(); renderNotice();
-    if (S.tab === "quotes") { renderTicker(); loadChart(); loadCalendar(); }
+    if (S.tab === "quotes") { renderTicker(); loadChart(); loadCalendar(); loadFlash(false); }
     else if (S.tab === "calendar") { loadCalendar(); }
     else if (S.tab === "flash") { loadFlash(false); }
     else if (S.tab === "settings") { renderSettingsState(); }
