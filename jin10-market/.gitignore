@@ -1,0 +1,20 @@
+# 注意：dist/ 不排除——从 git 源安装插件时宿主不会现场构建，
+# dist/server.mjs 与 dist/extension-main.cjs 是运行时产物，必须入库。
+
+# 依赖
+node_modules/
+
+# 运行时与调试产物
+*.log
+jin10-market.log
+.DS_Store
+
+# 编辑器
+.vscode/
+.idea/
+*.swp
+
+# 环境变量与本地密钥
+.env
+.env.*
+!.env.example

@@ -1,0 +1,23 @@
+{
+  "name": "jin10-market-dev",
+  "private": true,
+  "type": "module",
+  "description": "开发依赖放在市场根目录，避免被复制进插件安装目录",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^3.25.0 || ^4.0.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  },
+  "scripts": {
+    "build": "cd jin10-market && node scripts/build.mjs",
+    "validate": "cd jin10-market && node scripts/validate.mjs",
+    "smoke": "cd jin10-market && node scripts/smoke.mjs",
+    "test:ext": "cd jin10-market && node scripts/test-extension.mjs",
+    "test": "pnpm build && pnpm validate && pnpm smoke && pnpm test:ext && pnpm test:activate",
+    "harness": "cd jin10-market && node scripts/harness-server.mjs",
+    "test:activate": "cd jin10-market && node scripts/repro-activate.mjs",
+    "package": "node scripts/package-release.mjs"
+  }
+}

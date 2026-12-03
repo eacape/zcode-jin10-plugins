@@ -1,0 +1,131 @@
+{
+  "name": "jin10-market",
+  "version": "0.2.2",
+  "description": "金十行情常驻状态位：输入框工具栏实时显示金价等自选品种，悬停看摘要，点击打开行情面板（分时图、财经日历、快讯）。首次使用需到 mcp.jin10.com/app 申请 Token。",
+  "description_i18n": {
+    "en": "Jin10 market ticker in the composer status area: live gold and other symbols, hover for a summary, click to open the dashboard (intraday chart, economic calendar, flash news). Get your Token at mcp.jin10.com/app first.",
+    "zh-CN": "金十行情常驻状态位：输入框工具栏实时显示金价等自选品种，悬停看摘要，点击打开行情面板（分时图、财经日历、快讯）。首次使用需到 mcp.jin10.com/app 申请 Token。"
+  },
+  "author": {
+    "name": "yong"
+  },
+  "license": "MIT",
+  "skills": "skills",
+  "userConfig": {
+    "api_key": {
+      "type": "string",
+      "default": "",
+      "description": "jin10 MCP 的 Bearer Token（sk-…）。到 https://mcp.jin10.com/app/ 登录金十账号后申请；也可在插件面板的设置页里填写",
+      "required": true,
+      "placeholder": "sk-..."
+    },
+    "watchlist": {
+      "type": "string",
+      "default": "XAUUSD,XAGUSD,USOIL,USDJPY,USDCNH,HSI",
+      "description": "自选品种代码，逗号分隔，最多 12 个"
+    },
+    "chip": {
+      "type": "string",
+      "default": "XAUUSD",
+      "description": "状态位显示的品种代码"
+    },
+    "refresh_sec": {
+      "type": "number",
+      "default": 30,
+      "description": "行情刷新间隔（秒），10-600"
+    }
+  },
+  "mcpServers": {
+    "jin10-market": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "${ZCODE_PLUGIN_ROOT}/dist/server.mjs"
+      ],
+      "cwd": "${ZCODE_PROJECT_DIR}",
+      "env": {
+        "JIN10_API_KEY": "${user_config.api_key}"
+      }
+    }
+  },
+  "extension": {
+    "engines": {
+      "zcode": "^1.0.0"
+    },
+    "main": "./dist/extension-main.cjs",
+    "activationEvents": [
+      "onAvailable"
+    ],
+    "contributes": {
+      "commands": [
+        {
+          "id": "open-market",
+          "title": {
+            "zh-CN": "打开金十行情",
+            "en-US": "Open Jin10 Market"
+          }
+        }
+      ],
+      "views": [
+        {
+          "id": "market",
+          "title": {
+            "zh-CN": "金十行情",
+            "en-US": "Jin10 Market"
+          },
+          "icon": "chart-bar",
+          "scope": "app"
+        },
+        {
+          "id": "market-side",
+          "title": {
+            "zh-CN": "金十行情",
+            "en-US": "Jin10 Market"
+          },
+          "icon": "chart-bar"
+        }
+      ]
+    }
+  },
+  "slots": {
+    "composer.status": [
+      {
+        "id": "chip",
+        "icon": "chart-bar",
+        "title": {
+          "zh-CN": "金十行情",
+          "en-US": "Jin10 Market"
+        },
+        "target": {
+          "command": "open-market"
+        }
+      }
+    ],
+    "nav.primary": [
+      {
+        "id": "nav",
+        "icon": "chart-bar",
+        "title": {
+          "zh-CN": "金十行情",
+          "en-US": "Jin10 Market"
+        },
+        "target": {
+          "view": "market"
+        }
+      }
+    ],
+    "sidePane.launcher": [
+      {
+        "id": "side",
+        "icon": "chart-bar",
+        "title": {
+          "zh-CN": "金十行情",
+          "en-US": "Jin10 Market"
+        },
+        "target": {
+          "view": "market-side"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,29 @@
+# 市场根目录的发布包输出（pnpm package 产物）
+/dist/
+
+# 依赖（开发依赖装在市场根目录，插件目录本身不带 node_modules）
+node_modules/
+.pnpm-store/
+
+# 运行时与调试产物
+*.log
+logs/
+jin10-market.log
+.DS_Store
+Thumbs.db
+
+# 编辑器与 IDE
+.vscode/
+.idea/
+*.swp
+
+# 环境变量与本地密钥（不要提交）
+.env
+.env.*
+!.env.example
+
+# 临时文件
+tmp/
+temp/
+*.tmp
+*.bak

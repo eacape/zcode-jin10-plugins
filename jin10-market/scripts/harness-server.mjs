@@ -1,0 +1,103 @@
+// 可视化测试台：真实 core + 真实 jin10 驱动视图，模拟宿主的 window.zcode 桥接
+// 用法：JIN10_KEY=... node scripts/harness-server.mjs [port]
+import { createServer } from "node:http";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createCore } from "../src/ext/core.mjs";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const port = Number(process.argv[2] || 7381);
+
+const REAL_KEY = process.env.JIN10_KEY || "";
+const store = { values: { api_key: REAL_KEY, watchlist: "XAUUSD,XAGUSD,USOIL,USDJPY,USDCNH,HSI", chip: "XAUUSD", refresh_sec: 30 } };
+const log = [];
+const core = createCore({
+  settingsGet: async () => ({ values: { ...store.values } }),
+  settingsSet: async (patch) => { Object.assign(store.values, patch.values); },
+  log: (...a) => log.push(a.map(String).join(" ")),
+});
+core.onChange((patch) => { if (patch.chip) log.unshift(`chip: ${patch.chip.text}`); });
+await core.start();
+core.setActive(true);   // 模拟视图已打开：拉迷你走势与快讯
+
+// 场景切换：ok / nokey / badkey
+async function setMode(mode) {
+  const key = mode === "nokey" ? "" : mode === "badkey" ? "sk-invalid" : REAL_KEY;
+  if (store.values.api_key !== key) { store.values.api_key = key; await core.reload(); }
+}
+
+// 注入到视图里的模拟桥接
+const mock = (theme, state) => `<script>
+window.zcode = {
+  _subs: [], _res: [],
+  hostContext: { theme: ${JSON.stringify(theme)}, locale: "zh-CN" },
+  widgetState: ${JSON.stringify(state)},
+  ready: () => Promise.resolve(),
+  subscribe(cb) { this._subs.push(cb); return () => {}; },
+  callTool(name, args) {
+    return fetch("/tool", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, args }) })
+      .then((r) => r.json()).then((j) => { if (j.error) throw new Error(j.error); return j.result; });
+  },
+  onResourceUpdated(cb) { this._res.push(cb); return () => {}; },
+  subscribeResource() { return Promise.resolve(); },
+  setWidgetState(s) { this.widgetState = s; return Promise.resolve(); },
+  sendFollowUpMessage(m) { parent.postMessage({ type: "followup", message: m }, "*"); return Promise.resolve(); },
+  openExternal({ href }) { parent.postMessage({ type: "open", href }, "*"); },
+};
+window.__theme = (t) => { window.zcode.hostContext.theme = t; window.zcode._subs.forEach((cb) => cb(window.zcode.hostContext)); };
+window.__notify = (uri) => window.zcode._res.forEach((cb) => cb(uri || "ui://jin10-market/state"));
+// 视图里的报错上报到顶栏
+addEventListener("error", (e) => parent.postMessage({ type: "view-error", message: (e.message || "") + " @" + (e.lineno || "?") }, "*"));
+addEventListener("unhandledrejection", (e) => parent.postMessage({ type: "view-error", message: "unhandled: " + (e.reason && e.reason.message || e.reason) }, "*"));
+</script>`;
+
+const page = (q) => {
+  const theme = q.get("theme") || "light", width = q.get("width") || "1120", mode = q.get("mode") || "ok";
+  const state = q.get("tab") ? { tab: q.get("tab") } : null;
+  const view = readFileSync(join(root, "view", "market.html"), "utf8");   // 每次请求重读，改完刷新即可
+  const src = view.replace("<head>", "<head>" + mock(theme, state)).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+  const links = (label, qs) => `<a href="/?${new URLSearchParams({ theme, width, mode, ...qs })}">${label}</a>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><title>jin10-market view harness</title>
+<style>
+  body { margin: 0; padding: 12px; background: #dfe3e8; font: 12px -apple-system, sans-serif; color: #333; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; width: ${width}px; margin-bottom: 10px; }
+  .bar a, .bar b { padding: 4px 10px; border-radius: 6px; background: #fff; color: #333; text-decoration: none; font-weight: 400; }
+  iframe { display: block; width: ${width}px; height: 900px; border: 1px solid #b9c0c8; border-radius: 6px; background: #fff; }
+</style></head><body>
+<div class="bar">
+  ${links("浅色", { theme: "light" })}${links("深色", { theme: "dark" })}
+  ${links("窄屏 390", { width: 390 })}${links("中屏 760", { width: 760 })}${links("宽屏 1120", { width: 1120 })}
+  ${links("日历", { tab: "calendar" })}${links("快讯", { tab: "flash" })}${links("设置", { tab: "settings" })}
+  ${links("正常", { mode: "ok" })}${links("未配置 Key", { mode: "nokey" })}${links("Key 无效", { mode: "badkey" })}
+  <b id="msg">消息：—</b>
+</div>
+<iframe id="fr" srcdoc="${src}"></iframe>
+<script>
+  addEventListener("message", (e) => {
+    if (!e.data || !e.data.type) return;
+    const el = document.getElementById("msg");
+    if (e.data.type === "view-error") { el.style.background = "#ffd9d9"; el.style.color = "#a00"; el.textContent = "视图报错：" + e.data.message; }
+    else { el.style.background = "#fff"; el.style.color = "#333"; el.textContent = "消息：" + JSON.stringify(e.data).slice(0, 220); }
+  });
+</script></body></html>`;
+};
+
+createServer(async (req, res) => {
+  const url = new URL(req.url, "http://x");
+  if (req.method === "POST" && url.pathname === "/tool") {
+    let body = "";
+    for await (const c of req) body += c;
+    const { name, args } = JSON.parse(body);
+    try {
+      const result = await core.tools[name].run(args ?? {});
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify({ result }));
+    } catch (e) { res.end(JSON.stringify({ error: e.message })); }
+    return;
+  }
+  if (url.pathname === "/log") { res.end(log.slice(0, 5).join("\n")); return; }
+  await setMode(url.searchParams.get("mode") || "ok");
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.end(page(url.searchParams));
+}).listen(port, "127.0.0.1", () => console.log(`harness: http://127.0.0.1:${port}`));
