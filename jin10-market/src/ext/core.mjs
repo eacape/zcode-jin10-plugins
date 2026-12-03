@@ -310,6 +310,7 @@ export function createCore(deps) {
         }));
         return {
           at: st.quotesAt, error: st.error, hasKey: hasKey(), chip: settings.chip,
+          hasJin10: sources.sourcesInfo.some((x) => x.name === "jin10"),
           refresh_sec: settings.refresh_sec, quotes,
           quoteSource: st.quoteSource ?? null,
           sources: sources.sourcesInfo,

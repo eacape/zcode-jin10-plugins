@@ -24,6 +24,12 @@ const MAP = {
 };
 
 const n = (v) => { const x = Number(v); return Number.isFinite(x) ? x : null; };
+
+// 分钟线用的期货/外汇代号（hq 代码去掉前缀）
+const MIN_SYMBOL = {
+  XAUUSD: "XAU", XAGUSD: "XAG", USOIL: "CL", UKOIL: "OIL",
+  XPTUSD: "XPT", NGAS: "NG", HSI: null,           // 港股指数走另一接口，暂不支持
+};
 // 按量级给合理小数位：股指 2 位、贵金属 2-3 位、汇率 4 位
 const decimalsFor = (p) => (p >= 1000 ? 2 : p >= 10 ? 2 : 4);
 
@@ -71,8 +77,39 @@ function parseRt(raw, meta) {
 export class SinaSource extends SourceBase {
   name = "sina";
   priority = 5;                       // 免费兜底，排在 jin10 之后
-  capabilities = ["quote"];
+  capabilities = ["quote", "kline"];
   supportsCodes = (code) => code in MAP;
+
+  // 当日分钟线：新浪返回 [时间, 现价, 0, 0, 均价, 完整时间戳]
+  // 没有 OHLC，统一用现价填开高低收（走势线够用，K 线级细节不可得）
+  async kline(code, count = 100) {
+    const sym = MIN_SYMBOL[code];
+    if (!sym) throw new SourceError(`新浪分钟线不支持 ${code}`, "unsupported");
+    const url = `https://stock2.finance.sina.com.cn/futures/api/jsonp.php/var%20_${sym}=/GlobalFuturesService.getGlobalFuturesMinLine?symbol=${sym}`;
+    const res = await fetch(url, { headers: { Referer: "https://finance.sina.com.cn" } })
+      .catch((e) => { throw new SourceError(`新浪分钟线请求失败: ${e.message}`, "network"); });
+    if (!res.ok) throw new SourceError(`新浪分钟线 HTTP ${res.status}`, "http");
+    const text = await res.text();
+    const m = text.match(/=\((\{[\s\S]*\})\)/);
+    if (!m) throw new SourceError(`新浪 ${code} 分钟线格式异常`, "parse");
+    let body;
+    try { body = JSON.parse(m[1]); } catch { throw new SourceError(`新浪 ${code} 分钟线 JSON 解析失败`, "parse"); }
+    const rows = body.minLine_1d ?? [];
+    if (!rows.length) throw new SourceError(`新浪 ${code} 无分钟线`, "empty");
+    // 跳过首行（表头格式），其余为 [HH:mm, price, ...]
+    const bars = [];
+    for (const r of rows) {
+      if (!Array.isArray(r) || r.length < 2) continue;
+      const stamp = r[r.length - 1];
+      const ts = typeof stamp === "string" && stamp.length > 10 ? Math.floor(new Date(stamp.replace(" ", "T") + "+08:00").getTime() / 1000) : null;
+      const price = n(r[1]);
+      if (ts == null || price == null) continue;
+      bars.push({ time: ts, open: price, high: price, low: price, close: price, volume: 0 });
+    }
+    // 升序（新浪给的是升序，稳妥起见再排一次）+ 取最近 count 根
+    bars.sort((a, b) => a.time - b.time);
+    return { code, name: MAP[code]?.name ?? code, klines: bars.slice(-count) };
+  }
 
   async quote(code) {
     const meta = MAP[code];

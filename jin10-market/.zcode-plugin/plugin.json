@@ -1,10 +1,10 @@
 {
   "name": "jin10-market",
-  "version": "0.4.0",
-  "description": "金十行情常驻状态位：行情走新浪免费源（无需 Key），财经日历每天更新、快讯每 30 分钟更新一次。点击打开时间轴面板。",
+  "version": "0.4.1",
+  "description": "金十行情常驻状态位：三页签面板（行情/日历/快讯）。行情走新浪免费源无需 Key（含分钟线），日历每日更新、快讯每 30 分钟。",
   "description_i18n": {
     "en": "Jin10 market ticker: quotes from Sina's free feed (no key needed), daily economic calendar, 30-minute flash news. Click to open the timeline panel.",
-    "zh-CN": "金十行情常驻状态位：行情走新浪免费源（无需 Key），财经日历每天更新、快讯每 30 分钟更新一次。点击打开时间轴面板。"
+    "zh-CN": "金十行情常驻状态位：三页签面板（行情/日历/快讯）。行情走新浪免费源无需 Key（含分钟线），日历每日更新、快讯每 30 分钟。"
   },
   "author": {
     "name": "yong"

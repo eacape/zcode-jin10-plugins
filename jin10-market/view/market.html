@@ -7,179 +7,184 @@
 <style>
   :root {
     color-scheme: light;
-    --bg: var(--color-background, #fbfaf8);
-    --card: var(--color-card, #ffffff);
-    --fg: var(--color-foreground, #17191c);
-    --muted: var(--color-foreground-subtle, #6b7280);
-    --border: var(--color-border, #e6e4df);
-    --accent: #b8860b;
-    --up: #c8433c; --down: #167d54; --flat: #8b929b;
-    --tick: 72px;
+    --bg: var(--color-background, #ffffff);
+    --card: var(--color-card, #f7f8fa);
+    --fg: var(--color-foreground, #171717);
+    --muted: var(--color-foreground-subtle, #737373);
+    --border: var(--color-border, rgba(128, 128, 128, .18));
+    --accent: var(--color-primary, #3b82f6);
+    --gold: #b8860b;
+    --up: #e5484d; --down: #12a150; --flat: #8b8f98;
   }
   html[data-theme="dark"] {
     color-scheme: dark;
-    --bg: var(--color-background, #101215);
-    --card: var(--color-card, #171a1f);
-    --fg: var(--color-foreground, #e9ecef);
-    --muted: var(--color-foreground-subtle, #8b939f);
-    --border: var(--color-border, rgba(255,255,255,.09));
-    --accent: #d8a13a;
-    --up: #e5544b; --down: #35b37e; --flat: #6b7280;
+    --bg: var(--color-background, #141417);
+    --card: var(--color-card, #1d1e23);
+    --fg: var(--color-foreground, #f5f5f5);
+    --muted: var(--color-foreground-subtle, #9ca3af);
+    --border: var(--color-border, rgba(255, 255, 255, .12));
+    --gold: #e3b84a;
+    --up: #ff6b6b; --down: #30d158; --flat: #6b7280;
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { background: var(--bg); color: var(--fg); font: 13px/1.5 -apple-system, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  body { min-height: 100%; background: var(--bg); color: var(--fg); font: 13px/1.5 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
   button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
-  .num { font-variant-numeric: tabular-nums; font-family: "SF Mono", Menlo, Consolas, ui-monospace, monospace; }
-  .up { color: var(--up); } .down { color: var(--down); } .muted { color: var(--muted); }
-
-  .wrap { max-width: 720px; margin: 0 auto; padding: 0 20px 32px; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 10px 16px 36px; }
+  .grow { flex: 1; }
+  .num { font-variant-numeric: tabular-nums; }
+  .up { color: var(--up); } .down { color: var(--down); } .flat { color: var(--flat); }
+  svg { display: block; }
 
   /* 顶栏 */
-  header { position: sticky; top: 0; z-index: 6; padding: 16px 0 12px; background: linear-gradient(var(--bg) 80%, transparent); }
-  .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+  .bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; padding: 2px 0 8px; background: var(--bg); }
+  .seg { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--card); border: 1px solid var(--border); }
+  .seg > button { padding: 4px 12px; border-radius: 7px; color: var(--muted); white-space: nowrap; }
+  .seg > button:hover { color: var(--fg); }
+  .seg > button.on { background: var(--bg); color: var(--fg); font-weight: 600; box-shadow: 0 0 0 1px var(--border), 0 1px 2px rgba(0, 0, 0, .08); }
+  .seg.small > button { padding: 2px 9px; font-size: 12px; }
+  .live { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .live i { width: 7px; height: 7px; border-radius: 50%; background: var(--flat); }
+  .live.ok i { background: var(--down); animation: pulse 2.4s ease-out infinite; }
+  .live.bad i { background: var(--up); }
+  @keyframes pulse { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--down) 50%, transparent); } to { box-shadow: 0 0 0 7px transparent; } }
+  .icon { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; color: var(--muted); }
+  .icon:hover, .icon.on { background: var(--card); color: var(--fg); }
+
+  .notice { display: flex; align-items: center; gap: 10px; padding: 8px 12px; margin-bottom: 10px; border-radius: 10px; font-size: 12px; border: 1px solid color-mix(in srgb, var(--up) 35%, transparent); background: color-mix(in srgb, var(--up) 8%, var(--bg)); }
+  .notice button { margin-left: auto; color: var(--up); font-weight: 600; white-space: nowrap; }
+  .empty { padding: 36px 12px; text-align: center; color: var(--muted); }
+
+  /* 自选条 */
+  .ticker { display: flex; gap: 8px; margin-bottom: 10px; overflow-x: auto; scrollbar-width: none; }
+  .ticker::-webkit-scrollbar { display: none; }
+  .tk { flex: 0 0 auto; display: grid; grid-template-columns: auto auto; grid-template-areas: "n s" "p c"; column-gap: 12px; row-gap: 1px; align-items: center; min-width: 172px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--border); background: var(--card); text-align: left; transition: border-color .15s, background .15s; }
+  .tk:hover { border-color: color-mix(in srgb, var(--fg) 35%, transparent); }
+  .tk.on { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 10%, var(--bg)); }
+  .tk .n { grid-area: n; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .tk .s { grid-area: s; justify-self: end; width: 56px; height: 18px; }
+  .tk .p { grid-area: p; font-size: 17px; font-weight: 650; }
+  .tk .c { grid-area: c; justify-self: end; font-size: 12px; }
+  .tk.add { display: inline-flex; align-items: center; gap: 4px; padding: 0 14px; color: var(--muted); border-style: dashed; }
+
+  /* 行情主区 */
+  .qgrid { display: grid; gap: 12px; grid-template-columns: minmax(0, 1fr); }
+  @media (min-width: 860px) { .qgrid { grid-template-columns: minmax(0, 2.3fr) minmax(280px, 1fr); align-items: start; } }
+  .card { padding: 14px 16px; border-radius: 14px; border: 1px solid var(--border); background: var(--card); }
+  .side > .card + .card { margin-top: 12px; }
+  .chead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
   .sym { display: flex; align-items: baseline; gap: 8px; }
-  .sym h1 { font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
-  .sym .code { font-size: 10.5px; color: var(--muted); letter-spacing: .05em; }
-  .price { font-size: 38px; font-weight: 500; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums;
-    font-family: "SF Mono", Menlo, Consolas, ui-monospace, monospace; margin-top: 2px; }
-  .delta { font-size: 12.5px; font-variant-numeric: tabular-nums; margin-top: 2px;
-    font-family: "SF Mono", Menlo, Consolas, ui-monospace, monospace; }
-  .rng { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
-  .cdbox { text-align: right; flex-shrink: 0; }
-  .cdbox .lbl { font-size: 10px; color: var(--muted); letter-spacing: .08em; }
-  .cdbox .clk { font-size: 18px; color: var(--accent); font-variant-numeric: tabular-nums;
-    font-family: "SF Mono", Menlo, Consolas, ui-monospace, monospace; }
-
-  .spark { width: 100%; height: 48px; margin-top: 10px; display: block; }
-  .modes { display: flex; gap: 6px; margin-top: 8px; }
-  .modes button { flex: 1; padding: 5px 0; border: 1px solid var(--border); border-radius: 7px; color: var(--muted); font-size: 11.5px; }
-  .modes button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
-  .live { display: flex; align-items: center; gap: 5px; font-size: 10.5px; color: var(--muted); margin-top: 8px; }
-  .live i { width: 5px; height: 5px; border-radius: 50%; background: var(--down); }
-  body.degraded .live i { background: var(--accent); }
-
-  .banner { display: none; margin-top: 10px; padding: 9px 12px; border-radius: 8px; font-size: 11.5px; line-height: 1.55;
-    background: color-mix(in srgb, var(--accent) 10%, transparent);
-    border: 1px solid color-mix(in srgb, var(--accent) 32%, transparent); color: var(--accent); }
-  body.degraded .banner { display: block; }
-
-  /* 时间轴 */
-  .axis { position: relative; margin-top: 18px; padding-left: var(--tick); }
-  .axis::before { content: ""; position: absolute; left: 50px; top: 0; bottom: 0; width: 1px; background: var(--border); }
-  .row { position: relative; padding: 11px 0; }
-  .row .stamp { position: absolute; left: calc(-1 * var(--tick)); top: 13px; width: 38px; text-align: right;
-    font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums;
-    font-family: "SF Mono", Menlo, Consolas, ui-monospace, monospace; }
-  .row::before { content: ""; position: absolute; left: -25px; top: 17px; width: 7px; height: 7px; border-radius: 50%;
-    background: var(--bg); border: 1.5px solid var(--muted); box-sizing: border-box; }
-  .row.now::before { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
-  .row.future::before { border-style: dashed; }
-  .row .body { padding-left: 2px; }
-
-  .qx { display: flex; align-items: baseline; gap: 9px; }
-  .qx .n { font-size: 16.5px; letter-spacing: -.01em; font-variant-numeric: tabular-nums;
-    font-family: "SF Mono", Menlo, Consolas, ui-monospace, monospace; }
-  .qx .d { font-size: 11.5px; font-variant-numeric: tabular-nums;
-    font-family: "SF Mono", Menlo, Consolas, ui-monospace, monospace; }
-  .qx .why { margin-left: auto; font-size: 11px; color: var(--muted); }
-
-  .ev { border-left: 2px solid var(--accent); padding: 1px 0 1px 11px; }
-  .ev .ti { font-size: 13px; line-height: 1.5; }
-  .ev .st { color: var(--accent); font-size: 9.5px; letter-spacing: .3px; margin-left: 4px; }
-  .ev .vals { display: flex; flex-wrap: wrap; gap: 4px 13px; margin-top: 3px; font-size: 11.5px; color: var(--muted);
-    font-variant-numeric: tabular-nums; font-family: "SF Mono", Menlo, Consolas, ui-monospace, monospace; }
-  .ev .vals b { color: var(--fg); font-weight: 500; }
-  .ev .cd { color: var(--accent); }
-  .ev.pending { border-left-color: color-mix(in srgb, var(--muted) 45%, transparent); }
-  .ev.pending .ti { color: color-mix(in srgb, var(--fg) 82%, var(--muted)); }
-
-  .fl { font-size: 12.5px; line-height: 1.6; color: color-mix(in srgb, var(--fg) 78%, var(--muted)); }
-  .fl.imp { color: var(--fg); }
-  .fl .src { font-size: 10px; color: var(--muted); margin-left: 6px; }
-
-  .daysep { position: relative; margin: 16px 0 2px; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
-  .daysep::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--border); margin-left: 60px; }
-
-  .empty { padding: 26px 0; color: var(--muted); font-size: 12px; }
-  .gate { margin-top: 10px; padding: 11px 13px; border-radius: 9px; font-size: 11.5px; line-height: 1.55;
-    border: 1px dashed var(--border); color: var(--muted); }
-  .gate a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
-
-  /* 底栏 */
-  .bar { position: sticky; bottom: 0; display: flex; align-items: center; gap: 4px; margin-top: 18px; padding: 8px 0;
-    background: linear-gradient(transparent, var(--bg) 28%); }
-  .bar .grow { flex: 1; }
-  .icon { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; color: var(--muted); }
-  .icon:hover { background: var(--card); color: var(--fg); }
-  .ai { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 11px; border-radius: 8px;
-    border: 1px solid var(--border); background: var(--card); font-size: 11.5px; }
+  .sym h1 { font-size: 15px; font-weight: 650; }
+  .code { font-size: 11px; color: var(--muted); letter-spacing: .04em; }
+  .quote { display: flex; align-items: baseline; gap: 10px; }
+  .price { font-size: 28px; font-weight: 700; letter-spacing: -.01em; border-radius: 6px; padding: 0 4px; transition: background .8s; }
+  .price.flash { background: color-mix(in srgb, currentColor 24%, transparent); transition: none; }
+  .chg { font-size: 13px; font-weight: 600; }
+  .chead .seg { margin-left: auto; }
+  .kv { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 6px; font-size: 12px; color: var(--muted); }
+  .kv b { margin-left: 4px; color: var(--fg); font-weight: 600; }
+  .plot { position: relative; height: 280px; margin-top: 6px; }
+  .plot canvas { width: 100%; height: 100%; cursor: crosshair; }
+  .tip { position: absolute; z-index: 2; display: none; pointer-events: none; grid-template-columns: auto auto; gap: 2px 12px; min-width: 128px; padding: 8px 10px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); box-shadow: 0 6px 20px rgba(0, 0, 0, .14); font-size: 12px; }
+  .tip.show { display: grid; }
+  .tip .t { grid-column: 1 / -1; margin-bottom: 2px; color: var(--muted); }
+  .tip i { font-style: normal; color: var(--muted); }
+  .tip b { font-weight: 600; text-align: right; }
+  .cfoot { display: flex; align-items: center; gap: 10px; margin-top: 2px; font-size: 12px; color: var(--muted); }
+  @media (max-width: 520px) { .cfoot .ext { display: none; } }
+  .ai { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--border); background: var(--bg); font-size: 12px; white-space: nowrap; }
   .ai:hover { border-color: var(--accent); color: var(--accent); }
 
-  /* 设置 */
-  .set { display: grid; gap: 10px; padding-top: 6px; }
-  .set h2 { font-size: 12px; font-weight: 650; margin-bottom: 8px; }
-  .card { padding: 13px 15px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
-  .row2 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .inp { flex: 1; min-width: 160px; height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px;
-    background: var(--bg); color: var(--fg); font: inherit; font-size: 12px; outline: none; }
-  .inp:focus { border-color: var(--accent); }
-  select.inp { flex: 0 1 210px; min-width: 0; }
-  .btn { height: 32px; padding: 0 13px; border-radius: 8px; background: var(--fg); color: var(--bg); font-weight: 600; font-size: 12px; }
-  .btn:disabled { opacity: .45; }
-  .state { display: flex; align-items: center; gap: 7px; font-size: 12px; margin-bottom: 9px; }
-  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--flat); }
-  .dot.ok { background: var(--down); } .dot.bad { background: var(--up); }
-  .chips { display: flex; flex-wrap: wrap; gap: 5px; }
-  .chip { display: inline-flex; align-items: center; gap: 2px; height: 26px; padding: 0 3px 0 9px;
-    border: 1px solid var(--border); border-radius: 7px; font-size: 11.5px; background: var(--bg); }
-  .chip b { margin-right: 3px; color: var(--muted); font-size: 10px; font-weight: 400; }
-  .chip .x { display: inline-grid; place-items: center; width: 19px; height: 19px; border-radius: 5px; color: var(--muted); }
-  .chip .x:hover { background: var(--card); color: var(--fg); }
-  .hint { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); font-size: 11px; color: var(--muted); }
-  .link { border: 0; background: none; color: var(--accent); font: inherit; font-size: 11px; text-decoration: underline; text-underline-offset: 2px; padding: 0; }
-  .seg { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 8px; }
-  .seg button { padding: 3px 10px; border-radius: 6px; font-size: 11.5px; color: var(--muted); }
-  .seg button.on { background: var(--bg); color: var(--fg); font-weight: 600; }
-  .srcs { display: grid; gap: 6px; }
-  .srcrow { display: flex; align-items: center; gap: 8px; font-size: 11.5px; }
-  .srcrow .nm { min-width: 64px; font-weight: 500; }
-  .srcrow .cap { color: var(--muted); font-size: 10.5px; }
+  .side h2 { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; font-size: 13px; font-weight: 650; }
+  .side h2 a { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--muted); cursor: pointer; }
+  .side h2 a:hover { color: var(--fg); }
+  .next { border-color: color-mix(in srgb, var(--gold) 50%, transparent); }
+  .next .clock { margin-right: 6px; font-size: 26px; font-weight: 700; letter-spacing: -.01em; }
+  .next .cd { font-size: 12px; color: var(--muted); }
+  .next .title { margin-top: 2px; font-weight: 600; }
+  .next .meta { display: flex; gap: 12px; margin-top: 4px; font-size: 12px; color: var(--muted); }
+  .stars { color: var(--gold); letter-spacing: .5px; font-size: 11px; white-space: nowrap; }
 
-  #toast { position: fixed; left: 50%; bottom: 22px; z-index: 9; padding: 7px 13px; border-radius: 9px;
-    background: var(--fg); color: var(--bg); font-size: 11.5px; opacity: 0; pointer-events: none;
-    transform: translate(-50%, 10px); transition: .2s; }
+  /* 数据行（今日重磅与日历共用） */
+  .ev { display: grid; grid-template-columns: 40px 56px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--border); font-size: 12px; }
+  .ev.compact { grid-template-columns: 40px 56px minmax(0, 1fr); align-items: start; }
+  .ev.compact .stars { padding-top: 1px; }
+  .ev.compact .body { grid-column: 3; min-width: 0; }
+  .ev.compact .v { margin-top: 1px; }
+  .ev:first-child { border-top: 0; }
+  .ev .t { color: var(--muted); }
+  .ev.soon .t { color: var(--up); font-weight: 700; }
+  .ev .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ev .v { display: flex; gap: 10px; color: var(--muted); white-space: nowrap; }
+  .ev .v b { color: var(--fg); font-weight: 600; }
+  .tag { padding: 0 6px; border-radius: 5px; font-size: 11px; }
+  .tag.up { color: var(--up); background: color-mix(in srgb, var(--up) 12%, transparent); }
+  .tag.down { color: var(--down); background: color-mix(in srgb, var(--down) 12%, transparent); }
+  .tag.mute { color: var(--muted); background: var(--bg); }
+
+  /* 日历 */
+  .tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; }
+  .day { position: sticky; top: 40px; z-index: 3; display: flex; align-items: baseline; gap: 8px; padding: 10px 0 4px; background: var(--bg); font-weight: 650; }
+  .day small { font-weight: 400; color: var(--muted); }
+  .cal { padding: 0 16px 6px; border-radius: 14px; border: 1px solid var(--border); background: var(--card); }
+  #cal-list { max-width: 920px; }
+  #cal-next .stars { margin-right: 6px; }
+  .cal .ev { grid-template-columns: 40px 56px minmax(0, 1fr) auto auto; }
+
+  /* 快讯 */
+  .fbar { display: flex; gap: 8px; margin-bottom: 6px; }
+  .search { flex: 1; display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--card); color: var(--muted); }
+  .search input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; color: var(--fg); font: inherit; outline: none; }
+  .sw { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--card); color: var(--muted); white-space: nowrap; }
+  .sw.on { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 50%, transparent); }
+  .fl { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 10px; padding: 9px 0 9px 10px; border-top: 1px solid var(--border); }
+  .fl.imp { border-left: 2px solid var(--gold); }
+  .fl .t { padding-top: 2px; color: var(--muted); font-size: 12px; }
+  .fl.imp .c { font-weight: 500; }
+  .fl.fresh { animation: fresh 2.4s ease-out; }
+  @keyframes fresh { from { background: color-mix(in srgb, var(--gold) 16%, transparent); } to { background: transparent; } }
+  #flash-list { max-width: 880px; }
+  .more { display: block; width: 100%; margin-top: 6px; padding: 8px; border-radius: 10px; border: 1px dashed var(--border); color: var(--muted); text-align: center; }
+
+  /* 设置 */
+  .set { display: grid; gap: 12px; max-width: 640px; }
+  .set h2 { margin-bottom: 10px; font-size: 13px; font-weight: 650; }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .row + .row { margin-top: 10px; }
+  .inp { flex: 1; min-width: 180px; height: 34px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); font: inherit; outline: none; }
+  .inp:focus { border-color: var(--accent); }
+  select.inp { flex: 0 1 220px; min-width: 0; }
+  .btn { height: 34px; padding: 0 14px; border-radius: 10px; background: var(--fg); color: var(--bg); font-weight: 600; white-space: nowrap; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 2px; height: 28px; padding: 0 4px 0 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); font-size: 12px; }
+  .chip b { margin-right: 4px; color: var(--muted); font-size: 11px; font-weight: 400; }
+  .chip.x { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; color: var(--muted); }
+  .chip.x:hover { background: var(--bg); color: var(--fg); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--flat); }
+  .dot.ok { background: var(--down); } .dot.bad { background: var(--up); }
+  .state { display: flex; align-items: center; gap: 8px; }
+  .hint { margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); }
+  .link { border: 0; background: none; color: var(--accent); font: inherit; font-size: 12px; text-decoration: underline; text-underline-offset: 2px; padding: 0; cursor: pointer; }
+  .link:hover { opacity: .8; }
+
+  #toast { position: fixed; left: 50%; bottom: 24px; z-index: 9; padding: 8px 14px; border-radius: 10px; background: var(--fg); color: var(--bg); font-size: 12px; opacity: 0; pointer-events: none; transform: translate(-50%, 12px); transition: .2s; }
   #toast.show { opacity: 1; transform: translate(-50%, 0); }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header id="head">
-    <div class="top">
-      <div style="min-width:0">
-        <div class="sym"><h1 id="sym-name">现货黄金</h1><span class="code" id="sym-code"></span></div>
-        <div class="price" id="price">--</div>
-        <div class="delta" id="delta"></div>
-        <div class="rng" id="rng"></div>
-      </div>
-      <div class="cdbox">
-        <div class="lbl">下一重磅</div>
-        <div class="clk" id="next-clock">--:--</div>
-        <div class="live" id="live"><i></i><span>连接中</span></div>
-      </div>
-    </div>
-    <svg class="spark" id="spark" viewBox="0 0 640 48" preserveAspectRatio="none" aria-hidden="true"></svg>
-    <div class="modes" id="modes" role="group" aria-label="品种"></div>
-    <div class="banner" id="banner" role="status"></div>
-  </header>
-
-  <main id="main"></main>
-
-  <div class="bar">
-    <button class="ai" id="ask">让 AI 解读</button>
+  <header class="bar">
+    <nav class="seg" id="tabs">
+      <button data-tab="quotes">行情</button>
+      <button data-tab="calendar">日历</button>
+      <button data-tab="flash">快讯</button>
+    </nav>
     <span class="grow"></span>
-    <button class="icon" id="refresh" title="刷新"></button>
+    <span class="live" id="live"><i></i><span>连接中</span></span>
     <button class="icon" id="gear" title="设置"></button>
-  </div>
+  </header>
+  <div id="notice"></div>
+  <main id="main"></main>
 </div>
 <div id="toast"></div>
 
@@ -188,240 +193,515 @@
   "use strict";
   var z = window.zcode;
   var STATE_URI = "ui://jin10-market/state";
-  var S = { tab: "timeline", code: "", minutes: 60 };
-  var D = { tl: null, settings: null };
-  var seq = {}, toastTimer = null, saveTimer = null, lastPrice = {};
-
-  var ICONS = {
-    gear: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.64 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.09a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>',
-    refresh: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/></svg>',
-    ai: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>',
-    x: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>'
+  var RANGES = [[60, "1时"], [120, "2时"], [240, "4时"]];
+  var ICON = {
+    gear: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1.11-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.64 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9v.09a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>',
+    plus: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+    search: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
+    x: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+    ext: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M7 7h10v10"/></svg>',
+    ai: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>'
   };
+
+  // ---------- 状态 ----------
+  var S = { tab: "quotes", minutes: 60, selected: "", calScope: "today", calStar: 3, flashImportant: false, flashKw: "" };
+  var D = { snap: null, chart: null, chartKey: "", chartAt: 0, cal: null, calAt: 0, flash: null, settings: null };
+  var hover = null;          // 十字光标所在的 K 线下标
+  var lastPrice = {};        // 品种 → 上次价格，用于闪动
+  var seq = {};              // 丢弃过期响应
+  var knownFlash = {};       // 已展示过的快讯，用来标记新条目
+  var calSig = "", flashSig = "";
+  var ro = null;
+
+  var NAMES = { XAUUSD: "现货黄金", XAGUSD: "现货白银", USOIL: "WTI原油", UKOIL: "布伦特原油",
+    USDJPY: "美元/日元", USDCNH: "美元/人民币", EURUSD: "欧元/美元", GBPUSD: "英镑/美元",
+    AUDUSD: "澳元/美元", USDCAD: "美元/加元", USDCHF: "美元/瑞郎", NZDUSD: "纽元/美元",
+    USDHKD: "美元/港元", HSI: "恒生指数", NGAS: "天然气", XPTUSD: "现货铂金" };
+  function nameOf(q) { return (q.name && q.name !== q.code) ? q.name : (NAMES[q.code] || q.code); }
 
   var $ = function (s, el) { return (el || document).querySelector(s); };
   var $$ = function (s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
   var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
   var p2 = function (n) { return (n < 10 ? "0" : "") + n; };
-  var num = function (v, d) { return v == null || !isFinite(v) ? "--" : Number(v).toFixed(d == null ? 2 : d); };
+  var num = function (v, d) { return v == null || !isFinite(v) ? "--" : v.toFixed(d == null ? 2 : d); };
   var pct = function (v) { return v == null ? "--" : Math.abs(v).toFixed(2) + "%"; };
   var arrow = function (v) { return v > 0 ? "▲" : v < 0 ? "▼" : "•"; };
   var cls = function (v) { return v > 0 ? "up" : v < 0 ? "down" : "flat"; };
-  var stars = function (n) { return "★".repeat(Math.max(0, Math.min(5, n || 0))); };
-  var bj = function (ms) { return new Date((ms == null ? Date.now() : ms) + 288e5).toISOString().slice(0, 16).replace("T", " "); };
-  var bjMs = function (t) { return new Date(t.replace(" ", "T") + ":00+08:00").getTime(); };
   var hm = function (iso) { var d = new Date(iso); return p2(d.getHours()) + ":" + p2(d.getMinutes()); };
+  var hms = function (iso) { var d = new Date(iso); return hm(d) + ":" + p2(d.getSeconds()); };
+  var vol = function (v) { return v == null ? "--" : v >= 1e8 ? (v / 1e8).toFixed(2) + "亿" : v >= 1e4 ? (v / 1e4).toFixed(2) + "万" : String(v); };
+  var stars = function (n) { return "★".repeat(Math.max(0, Math.min(5, n || 0))); };
+  // 北京时间的 "YYYY-MM-DD HH:mm"
+  var bj = function (ms) { return new Date((ms == null ? Date.now() : ms) + 288e5).toISOString().slice(0, 16).replace("T", " "); };
+  var bjMs = function (stamp) { return new Date(stamp.replace(" ", "T") + ":00+08:00").getTime(); };
+  var WEEK = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+  var dayLabel = function (day) {
+    var today = bj().slice(0, 10), tomorrow = bj(Date.now() + 864e5).slice(0, 10);
+    var mark = day === today ? "今天" : day === tomorrow ? "明天" : WEEK[new Date(day + "T00:00:00").getDay()];
+    return day.slice(5).replace("-", "月") + "日 <small>" + mark + "</small>";
+  };
 
   function unwrap(res) {
     var r = res && res.structuredContent != null ? res.structuredContent : res;
-    if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { /* keep */ } }
+    if (typeof r === "string") { try { r = JSON.parse(r); } catch (e) { /* 原样返回 */ } }
     else if (r && Array.isArray(r.content)) {
       var t = (r.content.find(function (c) { return c.type === "text"; }) || {}).text;
       try { r = JSON.parse(t); } catch (e) { r = t; }
     }
     return r;
   }
+  // 带序号的调用：同一 key 只采纳最后一次
   function call(name, args, key) {
     var my = seq[key] = (seq[key] || 0) + 1;
     return z.callTool(name, args || {}).then(unwrap).then(function (r) { return my === seq[key] ? r : null; });
   }
+
+  var toastTimer = null;
   function toast(msg) {
     var el = $("#toast"); el.textContent = msg; el.classList.add("show");
     clearTimeout(toastTimer); toastTimer = setTimeout(function () { el.classList.remove("show"); }, 1800);
   }
+  var saveTimer = null;
   function persist() {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(function () {
-      if (z.setWidgetState) z.setWidgetState({ tab: S.tab, code: S.code }).catch(function () {});
+      if (z.setWidgetState) z.setWidgetState({ tab: S.tab, minutes: S.minutes, selected: S.selected, calScope: S.calScope, calStar: S.calStar, flashImportant: S.flashImportant }).catch(function () {});
     }, 400);
   }
   function applyTheme(ctx) {
     if (ctx && ctx.theme) document.documentElement.dataset.theme = ctx.theme === "dark" ? "dark" : "light";
+    requestAnimationFrame(draw);
   }
 
-  // ---------- 顶部 ----------
+  // ---------- 顶栏状态 ----------
+  function renderLive() {
+    var el = $("#live"), s = D.snap;
+    var src = s && s.quoteSource === "sina" ? "新浪" : s && s.quoteSource === "jin10" ? "jin10" : "";
+    el.className = "live" + (!s ? "" : s.at ? " ok" : s.error ? " bad" : "");
+    $("span", el).textContent = !s ? "连接中"
+      : s.at ? (src ? src + " · " + hms(s.at) : "更新 " + hms(s.at))
+      : s.error ? "连接失败" : "加载中";
+  }
+  function renderNotice() {
+    var s = D.snap, html = "";
+    if (s && !s.hasJin10) html = '<div class="notice"><span>行情由新浪免费源提供（无需 Key）。填 jin10 Token 可解锁财经日历与快讯。</span><button data-go="settings">去设置</button></div>';
+    else if (s && s.quota) html = '<div class="notice"><span>jin10 今日额度已用尽 · 行情改由' + (s.quoteSource === "sina" ? "新浪" : "缓存") + '提供，日历与快讯用缓存，' + new Date(s.quota.until).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }) + '恢复。</span><button data-url="https://mcp.jin10.com/app/">升级额度</button></div>';
+    else if (s && s.error && !s.at) html = '<div class="notice"><span>' + esc(s.error) + '</span><button data-go="settings">去设置</button></div>';
+    $("#notice").innerHTML = html;
+    // 额度提示的「升级额度」外链
+    $$('#notice [data-url]').forEach(function (b) {
+      b.onclick = function () { if (z.openExternal) z.openExternal({ href: b.dataset.url }); };
+    });
+  }
+
+  // ---------- 行情 ----------
+  function quoteOf(code) {
+    var list = (D.snap && D.snap.quotes) || [];
+    for (var i = 0; i < list.length; i++) if (list[i].code === code) return list[i];
+    return { code: code, name: code, pending: true };
+  }
+  function sparkSvg(closes, v) {
+    if (!closes || closes.length < 2) return '<svg class="s" viewBox="0 0 56 18"></svg>';
+    var min = Math.min.apply(null, closes), max = Math.max.apply(null, closes), r = max - min || 1;
+    var pts = closes.map(function (c, i) { return (i / (closes.length - 1) * 56).toFixed(1) + "," + (16 - (c - min) / r * 14).toFixed(1); }).join(" ");
+    return '<svg class="s" viewBox="0 0 56 18"><polyline points="' + pts + '" fill="none" stroke="var(--' + (v >= 0 ? "up" : "down") + ')" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+  }
+  function renderTicker() {
+    var s = D.snap; if (!s) return;
+    $("#ticker").innerHTML = s.quotes.map(function (q) {
+      var on = q.code === S.selected;
+      return '<button class="tk' + (on ? " on" : "") + '" data-code="' + esc(q.code) + '" title="' + esc(nameOf(q)) + '">' +
+        '<span class="n">' + esc(nameOf(q)) + '</span>' + sparkSvg(q.spark, q.changePercent) +
+        '<span class="p num ' + cls(q.change) + '">' + num(q.price, q.decimals) + '</span>' +
+        '<span class="c num ' + cls(q.change) + '">' + (q.pending ? "…" : arrow(q.change) + pct(q.changePercent)) + "</span></button>";
+    }).join("") + '<button class="tk add" id="tk-add">' + ICON.plus + "添加品种</button>";
+    $$("#ticker .tk[data-code]").forEach(function (b) {
+      b.onclick = function () { selectCode(b.dataset.code); };
+    });
+    var add = $("#tk-add"); if (add) add.onclick = function () { go("settings"); };
+  }
+  function renderChartHead() {
+    var q = quoteOf(S.selected), c = D.chart;
+    $("#sym-name").textContent = nameOf(q); $("#sym-code").textContent = q.code;
+    var priceEl = $("#price"), prev = lastPrice[q.code];
+    priceEl.textContent = num(q.price, q.decimals); priceEl.className = "price num " + cls(q.change);
+    if (q.price != null && prev != null && prev !== q.price) { priceEl.classList.remove("flash"); void priceEl.offsetWidth; priceEl.classList.add("flash"); }
+    if (q.price != null) lastPrice[q.code] = q.price;
+    $("#chg").textContent = q.pending ? "" : arrow(q.change) + " " + (q.change > 0 ? "+" : "") + num(q.change, q.decimals) + "  " + (q.changePercent > 0 ? "+" : "") + pct(q.changePercent);
+    $("#chg").className = "chg num " + cls(q.change);
+    $("#kv").innerHTML = '<span>最高<b class="num">' + num(q.high, q.decimals) + '</b></span><span>最低<b class="num">' + num(q.low, q.decimals) + '</b></span><span>开盘<b class="num">' + num(q.open, q.decimals) + '</b></span><span>成交量<b class="num">' + vol(q.volume) + "</b></span>";
+    var d = q.decimals == null ? 2 : Math.min(q.decimals, 4);
+    var note = "1 分钟线 · 区间 ";
+    if (c && c.bars.length > 1) {
+      var bars = c.bars, chg = (bars[bars.length - 1].c / bars[0].c - 1) * 100;
+      note += '<span class="' + cls(chg) + '">' + arrow(chg) + " " + Math.abs(chg).toFixed(2) + '%</span><span class="ext"> · ' + num(Math.min.apply(null, bars.map(function (b) { return b.l; })), d) + " – " + num(Math.max.apply(null, bars.map(function (b) { return b.h; })), d) + "</span>";
+    } else note += "--";
+    $("#range-note").innerHTML = note;
+  }
+
+  // 十字光标
+  function onMove(e) {
+    var bars = D.chart && D.chart.bars; if (!bars || bars.length < 2) return;
+    var rect = e.currentTarget.getBoundingClientRect();
+    var x = e.clientX - rect.left, w = rect.width, padL = 6, padR = 64;
+    var f = Math.min(1, Math.max(0, (x - padL) / (w - padL - padR)));
+    hover = { i: Math.round(f * (bars.length - 1)) };
+    draw();
+  }
+
+  function niceStep(raw) {
+    var p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p;
+    return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p;
+  }
+  function rgba(hex, a) {
+    var m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex.trim());
+    if (!m) return hex;
+    return "rgba(" + parseInt(m[1], 16) + "," + parseInt(m[2], 16) + "," + parseInt(m[3], 16) + "," + a + ")";
+  }
+  function roundRect(g, x, y, w, h, r) {
+    g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+  }
+
+  function draw() {
+    var cv = $("#cv"); if (!cv) return;
+    var box = cv.parentElement.getBoundingClientRect();
+    if (box.width < 60 || box.height < 40) return;
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var W0 = Math.round(box.width * dpr), H0 = Math.round(box.height * dpr);
+    if (cv.width !== W0 || cv.height !== H0) { cv.width = W0; cv.height = H0; }
+    var g = cv.getContext("2d");
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, box.width, box.height);
+
+    var s = D.snap;
+    var hasQuote = s && s.quotes && s.quotes.some(function (q) { return q.price != null; });
+    if (!hasQuote) {
+      emptyPlot(g, box, "正在获取走势…");
+      return;
+    }
+    var bars = D.chart && D.chart.bars;
+    if (!bars || bars.length < 2) { emptyPlot(g, box, "暂无走势数据"); return; }
+
+    var cs = getComputedStyle(document.documentElement);
+    var C = { fg: cs.getPropertyValue("--fg").trim(), muted: cs.getPropertyValue("--muted").trim(), border: cs.getPropertyValue("--border").trim(), bg: cs.getPropertyValue("--bg").trim() };
+    var FONT = '-apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+    var up = bars[bars.length - 1].c >= bars[0].c;
+    var line = cs.getPropertyValue(up ? "--up" : "--down").trim();
+    var q = quoteOf(S.selected), d = q.decimals == null ? 2 : Math.min(q.decimals, 4);
+    var padL = 6, padR = 64, padT = 22, padB = 24;
+    var W = box.width - padL - padR, H = box.height - padT - padB;
+    var t0 = bars[0].t, t1 = bars[bars.length - 1].t;
+    var lo = Infinity, hi = -Infinity, iHi = 0, iLo = 0;
+    for (var i = 0; i < bars.length; i++) { if (bars[i].l < lo) { lo = bars[i].l; iLo = i; } if (bars[i].h > hi) { hi = bars[i].h; iHi = i; } }
+    var pad = (hi - lo) * 0.12 || Math.abs(hi) * 0.001 || 1, y0 = lo - pad, y1 = hi + pad;
+    var X = function (t) { return padL + (t - t0) / Math.max(1, t1 - t0) * W; };
+    var Y = function (p) { return padT + (1 - (p - y0) / (y1 - y0)) * H; };
+
+    // 网格与价格刻度
+    var step = niceStep((y1 - y0) / 4), tickD = Math.max(0, Math.min(4, -Math.floor(Math.log10(step))));
+    g.font = "11px " + FONT; g.textBaseline = "middle"; g.lineWidth = 1; g.strokeStyle = C.border;
+    for (var v = Math.ceil(y0 / step) * step; v <= y1 + step / 2; v += step) {
+      var gy = Y(v);
+      g.beginPath(); g.moveTo(padL, gy); g.lineTo(padL + W, gy); g.stroke();
+      g.fillStyle = C.muted; g.textAlign = "left"; g.fillText(v.toFixed(tickD), padL + W + 8, gy);
+    }
+    // 时间刻度
+    g.textAlign = "center";
+    for (var k = 0; k <= 3; k++) {
+      var b = bars[Math.round(k / 3 * (bars.length - 1))];
+      g.fillStyle = C.muted;
+      g.fillText(new Date(b.t * 1000).toTimeString().slice(0, 5), Math.min(padL + W - 16, Math.max(padL + 16, X(b.t))), padT + H + 13);
+    }
+
+    // 分段（遇到数据空洞断开）
+    var segs = [], cur = [bars[0]];
+    for (var j = 1; j < bars.length; j++) {
+      if (bars[j].t - bars[j - 1].t > 120) { segs.push(cur); cur = []; }
+      cur.push(bars[j]);
+    }
+    segs.push(cur);
+    var grad = g.createLinearGradient(0, padT, 0, padT + H);
+    grad.addColorStop(0, rgba(line, 0.22)); grad.addColorStop(1, rgba(line, 0));
+    for (var si = 0; si < segs.length; si++) {
+      var sg = segs[si]; if (sg.length < 2) continue;
+      g.beginPath(); g.moveTo(X(sg[0].t), Y(sg[0].c));
+      for (var n = 1; n < sg.length; n++) g.lineTo(X(sg[n].t), Y(sg[n].c));
+      g.lineTo(X(sg[sg.length - 1].t), padT + H); g.lineTo(X(sg[0].t), padT + H); g.closePath();
+      g.fillStyle = grad; g.fill();
+      g.beginPath(); g.moveTo(X(sg[0].t), Y(sg[0].c));
+      for (var n2 = 1; n2 < sg.length; n2++) g.lineTo(X(sg[n2].t), Y(sg[n2].c));
+      g.strokeStyle = line; g.lineWidth = 1.6; g.lineJoin = "round"; g.stroke();
+    }
+
+    // 区间高低点
+    g.textBaseline = "middle";
+    g.fillStyle = C.muted; g.textAlign = "left";
+    g.fillText("高 " + hi.toFixed(d), Math.min(X(bars[iHi].t) + 6, padL + W - 52), Y(hi) + 10);
+    g.fillText("低 " + lo.toFixed(d), Math.min(X(bars[iLo].t) + 6, padL + W - 52), Y(lo) - 10);
+
+    // 最新价
+    var last = bars[bars.length - 1], ly = Y(last.c), txt = last.c.toFixed(d);
+    g.setLineDash([3, 3]); g.strokeStyle = rgba(line, 0.6); g.lineWidth = 1;
+    g.beginPath(); g.moveTo(padL, ly); g.lineTo(padL + W, ly); g.stroke(); g.setLineDash([]);
+    g.font = "600 11px " + FONT;
+    var tw = g.measureText(txt).width + 12;
+    g.fillStyle = line; roundRect(g, padL + W + 3, ly - 9, Math.max(tw, padR - 6), 18, 4); g.fill();
+    g.fillStyle = C.bg; g.textAlign = "left"; g.fillText(txt, padL + W + 9, ly);
+
+    // 十字光标
+    var tip = $("#tip");
+    if (hover) {
+      var hb = bars[hover.i], hx = X(hb.t), hy = Y(hb.c);
+      g.setLineDash([2, 3]); g.strokeStyle = rgba(C.fg, 0.4);
+      g.beginPath(); g.moveTo(hx, padT); g.lineTo(hx, padT + H); g.stroke(); g.setLineDash([]);
+      g.beginPath(); g.arc(hx, hy, 3.2, 0, Math.PI * 2); g.fillStyle = line; g.fill();
+      g.lineWidth = 1.5; g.strokeStyle = C.bg; g.stroke();
+      tip.innerHTML = '<span class="t">' + new Date(hb.t * 1000).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }) + '</span>' +
+        '<i>开</i><b class="num">' + hb.o.toFixed(d) + '</b><i>高</i><b class="num">' + hb.h.toFixed(d) + '</b><i>低</i><b class="num">' + hb.l.toFixed(d) + '</b><i>收</i><b class="num">' + hb.c.toFixed(d) + '</b><i>量</i><b class="num">' + vol(hb.v) + "</b>";
+      tip.classList.add("show");
+      var tw2 = tip.offsetWidth, th2 = tip.offsetHeight;
+      var left = hx + 16 + tw2 > box.width ? hx - 16 - tw2 : hx + 16;
+      tip.style.left = Math.max(0, left) + "px";
+      tip.style.top = Math.max(0, Math.min(box.height - th2, hy - th2 / 2)) + "px";
+    } else tip.classList.remove("show");
+  }
+  function emptyPlot(g, box, msg) {
+    var cs = getComputedStyle(document.documentElement);
+    g.font = "12px " + '-apple-system, "PingFang SC", sans-serif';
+    g.fillStyle = cs.getPropertyValue("--muted").trim(); g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText(msg, box.width / 2, box.height / 2);
+  }
+
+  async function loadChart() {
+    var has = D.snap && (D.snap.quotes || []).some(function (q) { return q.price != null; });
+    if (!has) { renderChartHead(); draw(); return; }
+    var key = S.selected + ":" + S.minutes;
+    if (D.chart && D.chartKey === key && Date.now() - D.chartAt < 25000) { renderChartHead(); draw(); return; }
+    var r = await call("chart", { code: S.selected, minutes: S.minutes }, "chart");
+    if (!r) return;
+    D.chart = r; D.chartKey = key; D.chartAt = Date.now();
+    if (hover && hover.i >= r.bars.length) hover = null;
+    renderChartHead(); draw();
+  }
+  function selectCode(code) {
+    if (!code || code === S.selected) return;
+    S.selected = code; hover = null; D.chart = null; persist();
+    renderTicker(); renderChartHead(); draw(); loadChart();
+  }
+
+  // 下一重磅 + 今日重磅
+  function upcoming(star) {
+    var now = bj();
+    return ((D.cal && D.cal.events) || []).filter(function (e) { return e.star >= star && e.time > now; })
+      .sort(function (a, b) { return a.time < b.time ? -1 : 1; });
+  }
   function countdown(ms) {
     var m = Math.round((ms - Date.now()) / 6e4);
     if (m <= 0) return "即将公布";
     var h = Math.floor(m / 60);
-    return (h ? h + " 时 " : "") + (m % 60) + " 分";
+    return "还有 " + (h ? h + " 小时 " : "") + (m % 60) + " 分钟";
+  }
+  // opts.compact：窄栏用的两行布局；opts.tag：带利多利空标签
+  function eventRow(e, opts) {
+    var released = e.actual != null;
+    var soon = !released && bjMs(e.time) - Date.now() < 2 * 36e5;
+    var vals = (released ? '<b class="num">公布 ' + esc(e.actual) + "</b>" : "") +
+      '<span>预期 ' + esc(e.consensus == null ? "--" : e.consensus) + "</span>" +
+      (released && opts.compact ? "" : '<span>前值 ' + esc(e.previous == null ? "--" : e.previous) + "</span>");
+    var head = '<span class="t num">' + esc(e.time.slice(11)) + '</span><span class="stars">' + stars(e.star) + "</span>";
+    var title = '<span class="title" title="' + esc(e.title) + '">' + esc(e.title) + "</span>";
+    if (opts.compact) return '<div class="ev compact' + (soon ? " soon" : "") + '">' + head + '<div class="body">' + title + '<div class="v">' + vals + "</div></div></div>";
+    var tag = opts.tag ? '<span class="tag ' + (e.impact === "利多" ? "up" : e.impact === "利空" ? "down" : "mute") + '">' + esc(released ? e.impact : "待公布") + "</span>" : "";
+    return '<div class="ev' + (soon ? " soon" : "") + '">' + head + title + '<div class="v">' + vals + "</div>" + tag + "</div>";
+  }
+  function renderSide() {
+    var nextEl = $("#next"); if (!nextEl) return;   // 仅行情页有右栏
+    var list = upcoming(4), nx = list[0];
+    nextEl.innerHTML = !D.snap || !D.snap.hasJin10 ? '<h2>下一重磅</h2><div class="cd">' + (D.snap && D.snap.quota ? "jin10 额度用尽" : "配置 Key 后显示") + '</div>'
+      : !D.cal ? '<h2>下一重磅</h2><div class="cd">加载中…</div>'
+      : !nx ? '<h2>下一重磅</h2><div class="cd">本周已无 ★★★★ 以上数据</div>'
+      : '<h2>下一重磅 <span class="stars">' + stars(nx.star) + '</span></h2>' +
+        '<div class="when"><span class="clock num ' + (bjMs(nx.time) - Date.now() < 36e5 ? "up" : "") + '">' + esc(nx.time.slice(11)) + '</span><span class="cd">' + countdown(bjMs(nx.time)) + "</span></div>" +
+        '<div class="title">' + esc(nx.title) + '</div><div class="meta"><span>预期 ' + esc(nx.consensus ?? "--") + '</span><span>前值 ' + esc(nx.previous ?? "--") + "</span></div>";
+    var today = bj().slice(0, 10), now = bj();
+    var rows = ((D.cal && D.cal.events) || []).filter(function (e) { return e.star >= 3 && e.time.slice(0, 10) === today; }).sort(function (a, b) { return a.time < b.time ? -1 : 1; });
+    $("#today").innerHTML = !D.cal ? "" : rows.length ? rows.map(function (e) { return eventRow(e, { compact: true }); }).join("") : '<div class="cd">今天没有 ★★★ 以上数据</div>';
   }
 
-  function renderHead() {
-    var t = D.tl; if (!t) return;
-    var q = t.quote;
-    var nm = q.name || q.code;
-    $("#sym-name").textContent = nm;
-    $("#sym-code").textContent = nm === q.code ? "" : q.code;
-    var pe = $("#price");
-    pe.textContent = num(q.price, q.decimals);
-    pe.className = "price " + cls(q.change && -q.change === 0 ? 0 : q.change);
-    var prev = lastPrice[q.code];
-    if (q.price != null && prev != null && prev !== q.price) {
-      pe.style.transition = "none"; pe.style.opacity = ".55";
-      requestAnimationFrame(function () { pe.style.transition = "opacity .5s"; pe.style.opacity = "1"; });
+  function quotesPane() {
+    $("#main").innerHTML =
+      '<section id="p-quotes"><div class="ticker" id="ticker"></div><div class="qgrid">' +
+        '<article class="card"><header class="chead"><div class="sym"><h1 id="sym-name">—</h1><span class="code" id="sym-code"></span></div>' +
+          '<div class="quote"><b class="price num" id="price">--</b><span class="chg num" id="chg"></span></div>' +
+          '<div class="seg small" id="ranges">' + RANGES.map(function (r) { return '<button data-min="' + r[0] + '"' + (r[0] === S.minutes ? ' class="on"' : "") + ">" + r[1] + "</button>"; }).join("") + "</div></header>" +
+          '<div class="kv" id="kv"></div><div class="plot" id="plot"><canvas id="cv"></canvas><div class="tip" id="tip"></div></div>' +
+          '<footer class="cfoot"><span id="range-note" class="num"></span><span class="grow"></span><button class="ai" id="ask">' + ICON.ai + "让 AI 解读</button></footer></article>" +
+        '<aside class="side"><article class="card next" id="next"></article><article class="card"><h2>今日重磅 <span class="stars">★★★+</span><a id="all-cal">全部日历</a></h2><div id="today"></div></article></aside>' +
+      "</div></section>";
+    $$("#ranges button").forEach(function (b) {
+      b.onclick = function () {
+        S.minutes = +b.dataset.min; persist();
+        $$("#ranges button").forEach(function (x) { x.classList.toggle("on", x === b); });
+        hover = null; loadChart();
+      };
+    });
+    var cv = $("#cv");
+    cv.addEventListener("pointermove", onMove);
+    cv.addEventListener("pointerleave", function () { hover = null; draw(); });
+    $("#ask").onclick = askAI;
+    $("#all-cal").onclick = function () { S.calScope = "week"; go("calendar"); };
+    if (ro) ro.disconnect();
+    ro = new ResizeObserver(function () { draw(); });
+    ro.observe($("#plot"));
+    renderTicker(); renderChartHead(); draw(); renderSide();
+  }
+  async function askAI() {
+    var q = quoteOf(S.selected), bars = (D.chart && D.chart.bars) || [];
+    var lo = bars.length ? Math.min.apply(null, bars.map(function (b) { return b.l; })) : null;
+    var hi = bars.length ? Math.max.apply(null, bars.map(function (b) { return b.h; })) : null;
+    var prompt = "请基于金十数据解读 " + nameOf(q) + "（" + q.code + "）的短线走势：现价 " + num(q.price, q.decimals) +
+      "，日内 " + (q.change > 0 ? "+" : "") + num(q.change, q.decimals) + "（" + pct(q.changePercent) + "），近 " + S.minutes + " 分钟区间 " + num(lo, q.decimals) + "–" + num(hi, q.decimals) +
+      "。请结合最新相关快讯与未来 24 小时内的重磅财经数据（星级≥4），指出需要关注的价位和风险点。";
+    try {
+      await z.sendFollowUpMessage({ prompt: prompt, structuredContent: { source: "jin10-market", code: q.code, price: q.price, changePercent: q.changePercent, minutes: S.minutes } });
+      toast("已发送到当前对话");
+    } catch (e) { toast("当前视图无法发送到对话"); }
+  }
+
+  // ---------- 日历 ----------
+  function calRows() {
+    var now = bj(), today = now.slice(0, 10), tomorrow = bj(Date.now() + 864e5).slice(0, 10);
+    var min = S.calStar === 0 ? 1 : S.calStar;
+    return ((D.cal && D.cal.events) || []).filter(function (e) {
+      if (e.star < min) return false;
+      var day = e.time.slice(0, 10);
+      if (S.calScope === "today") return day === today;
+      if (S.calScope === "tomorrow") return day === tomorrow;
+      return e.time.slice(0, 10) >= today;
+    }).sort(function (a, b) { return a.time < b.time ? -1 : 1; });
+  }
+  function renderCalendar() {
+    var list = $("#cal-list"); if (!list) return;   // 仅日历页有列表
+    var now = bj(), rows = calRows(), html = "", day = "";
+    for (var i = 0; i < rows.length; i++) {
+      var e = rows[i], d = e.time.slice(0, 10);
+      if (d !== day) {
+        day = d;
+        var left = rows.filter(function (x) { return x.time.slice(0, 10) === d && x.time > now; }).length;
+        html += '<div class="day">' + dayLabel(d) + (left ? "<small>剩余 " + left + " 项</small>" : "") + "</div>";
+      }
+      html += eventRow(e, { tag: true });
     }
-    if (q.price != null) lastPrice[q.code] = q.price;
-    $("#delta").innerHTML = q.pending ? "" :
-      '<span class="' + cls(q.change) + '">' + arrow(q.change) + " " + (q.change > 0 ? "+" : "") + num(q.change, q.decimals) + "</span> " +
-      '<span class="' + cls(q.changePercent) + '">' + (q.changePercent > 0 ? "+" : "") + pct(q.changePercent) + "</span>";
-    $("#rng").textContent = q.pending ? "等待行情" :
-      "日内 " + num(q.low, q.decimals) + " — " + num(q.high, q.decimals);
+    var sig = rows.map(function (e) { return e.time + e.actual; }).join("|") + "#" + S.calScope + S.calStar + !!(D.snap && D.snap.hasJin10) + !!D.cal;
+    if (sig === calSig) { renderCalNext(); return; }
+    calSig = sig;
+    var scopeName = { today: "今天", tomorrow: "明天", week: "本周" }[S.calScope];
+    list.innerHTML = !D.snap || !D.snap.hasJin10 ? '<div class="empty">' + (D.snap && D.snap.quota ? "jin10 额度用尽，日历为缓存" : "配置 Key 后显示财经日历") + '</div>'
+      : !D.cal ? '<div class="empty">加载中…</div>'
+      : html ? '<div class="cal">' + html + "</div>" : '<div class="empty">' + scopeName + "没有符合条件的数据</div>";
+    renderCalNext();
+  }
+  function renderCalNext() {
+    var el = $("#cal-next"); if (!el) return;
+    var nx = upcoming(4)[0];
+    el.innerHTML = nx && S.calScope !== "tomorrow" ? '<span class="stars">' + stars(nx.star) + '</span><b>' + esc(nx.time.slice(11)) + "</b> " + esc(nx.title) + '<span class="cd">· ' + countdown(bjMs(nx.time)) + "</span>" : "";
+  }
+  function calendarPane() {
+    $("#main").innerHTML =
+      '<section id="p-calendar"><div class="tools">' +
+        '<div class="seg small" id="cal-scope">' + [["today", "今天"], ["tomorrow", "明天"], ["week", "本周"]].map(function (x) { return '<button data-s="' + x[0] + '"' + (x[0] === S.calScope ? ' class="on"' : "") + ">" + x[1] + "</button>"; }).join("") + "</div>" +
+        '<div class="seg small" id="cal-star">' + [[0, "全部"], [3, "★★★+"], [4, "★★★★+"], [5, "★★★★★"]].map(function (x) { return '<button data-s="' + x[0] + '"' + (x[0] === S.calStar ? ' class="on"' : "") + ">" + x[1] + "</button>"; }).join("") + "</div>" +
+        '<span class="grow"></span><div class="cd num" id="cal-next"></div></div><div id="cal-list"></div></section>';
+    $$("#cal-scope button").forEach(function (b) { b.onclick = function () { S.calScope = b.dataset.s; persist(); calendarPane(); loadCalendar(); }; });
+    $$("#cal-star button").forEach(function (b) { b.onclick = function () { S.calStar = +b.dataset.s; persist(); calendarPane(); renderCalendar(); }; });
+    renderCalendar();
+  }
+  async function loadCalendar() {
+    if (!D.snap || !D.snap.hasJin10) { renderCalendar(); renderSide(); return; }
+    if (D.cal && Date.now() - D.calAt < 60000) { renderCalendar(); return; }
+    var r = await call("calendar", {}, "cal");
+    if (!r) return;
+    D.cal = r; D.calAt = Date.now();
+    renderCalendar(); renderSide();
+  }
 
-    // 走势
-    var spark = $("#spark"), cls_ = q.change >= 0 ? "var(--up)" : "var(--down)";
-    var closes = (q.spark || []).slice(-60);
-    if (closes.length > 2) {
-      var lo = Math.min.apply(null, closes), hi = Math.max.apply(null, closes), r = hi - lo || 1;
-      var pts = closes.map(function (c, i) {
-        return (i / (closes.length - 1) * 640).toFixed(1) + "," + (44 - (c - lo) / r * 38).toFixed(1);
-      }).join(" ");
-      spark.innerHTML = '<defs><linearGradient id="sg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="' + cls_ + '" stop-opacity=".18"/><stop offset="1" stop-color="' + cls_ + '" stop-opacity="0"/></linearGradient></defs>' +
-        '<polygon points="0,48 ' + pts + ' 640,48" fill="url(#sg)"/>' +
-        '<polyline points="' + pts + '" fill="none" stroke="' + cls_ + '" stroke-width="1.5" stroke-linejoin="round"/>';
-    } else spark.innerHTML = "";
-
-    // 品种切换
-    $("#modes").innerHTML = (t.watchlist || []).map(function (w) {
-      var on = w.code === t.code;
-      return '<button aria-pressed="' + (on ? "true" : "false") + '" data-code="' + esc(w.code) + '">' +
-        (w.pending ? esc(w.code) : quotetext(w)) + "</button>";
+  // ---------- 快讯 ----------
+  function renderFlash() {
+    var f = D.flash, list = $("#flash-list"); if (!list) return;
+    if (!f) { list.innerHTML = '<div class="empty">加载中…</div>'; return; }
+    var items = f.items;
+    if (S.flashImportant) items = items.filter(function (x) { return x.important; });
+    // 内容没变就不重绘，避免打断滚动与选中
+    var sig = items.length + "#" + (items[0] ? items[0].time + items[0].content : "") + (items[items.length - 1] ? items[items.length - 1].time : "") + !!(D.snap && D.snap.hasJin10);
+    if (sig === flashSig) return;
+    flashSig = sig;
+    var seen = D.flashSeen;   // 首次渲染不闪，之后只闪新条目
+    var html = items.map(function (x) {
+      var key = x.time + x.content, isNew = seen && !knownFlash[key];
+      knownFlash[key] = 1;
+      return '<div class="fl' + (x.important ? " imp" : "") + (isNew ? " fresh" : "") + '"><span class="t num">' + hm(x.time) + '</span><span class="c">' + esc(x.content) + "</span>" +
+        (x.url ? '<a class="icon" data-url="' + esc(x.url) + '" title="在浏览器中打开">' + ICON.ext + "</a>" : "") + "</div>";
     }).join("");
-    $$("#modes button").forEach(function (b) {
-      b.onclick = function () { S.code = b.dataset.code; persist(); pull(); };
+    list.innerHTML = html || '<div class="empty">' + (S.flashKw ? "没有匹配「" + esc(S.flashKw) + "」的快讯" : S.flashImportant ? "暂无重磅快讯" : "暂无快讯") + "</div>";
+    if (f.hasMore && !S.flashKw) list.insertAdjacentHTML("beforeend", '<button class="more" id="flash-more">加载更多</button>');
+    D.flashSeen = 1;
+    var more = $("#flash-more"); if (more) more.onclick = function () { more.disabled = true; loadFlash(true); };
+    $$("#flash-list a[data-url]").forEach(function (a) {
+      a.onclick = function () { if (z.openExternal) z.openExternal({ href: a.dataset.url }); };
     });
-
-    // 下一重磅
-    var nx = (t.events || []).filter(function (e) { return e.actual == null && bjMs(e.time) > Date.now(); })[0];
-    $("#next-clock").textContent = nx ? nx.time.slice(11) : "--:--";
-    $("#next-clock").title = nx ? nx.title + " · " + countdown(bjMs(nx.time)) : "";
-
-    // 状态
-    var live = $("#live");
-    var degraded = !t.hasJin10 || !!t.quota;
-    document.body.classList.toggle("degraded", degraded);
-    live.className = "live";
-    var src = t.quoteSource === "sina" ? "新浪" : t.quoteSource === "jin10" ? "jin10" : "";
-    $("span", live).innerHTML = t.quota ? "额度用尽 · " + (src || "缓存")
-      : !t.hasJin10 ? (src ? src + " · 免费源" : "无需 Key")
-      : t.at ? (src ? src + " · " + hm(t.at) : "更新 " + hm(t.at)) : "加载中";
-    var banner = $("#banner");
-    if (t.quota) banner.textContent = "jin10 今日额度已用尽 · 行情由" + (src || "免费源") + "提供，日历与快讯为缓存，" +
-      new Date(t.quota.until).toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }) + " 恢复";
-    else if (!t.hasJin10 && !(t.sources || []).some(function (x) { return x.name === "jin10"; }))
-      banner.textContent = "未配置 jin10 Key · 行情来自新浪（免费），财经日历与快讯需 Key 才会显示";
-    else banner.textContent = "";
   }
-  function quotetext(w) {
-    return (w.name || w.code).replace(/^[^/]*\//, "").slice(0, 6) + " " + num(w.price, w.decimals);
+  async function loadFlash(more) {
+    if (!D.snap || !D.snap.hasJin10) { $("#flash-list").innerHTML = '<div class="empty">' + (D.snap && D.snap.quota ? "jin10 额度用尽，快讯为缓存" : "配置 Key 后显示快讯") + '</div>'; return; }
+    var r = await call("flash", more ? { more: true } : S.flashKw ? { keyword: S.flashKw } : {}, "flash");
+    if (!r) return;
+    if (more && D.flash) {
+      r.items.forEach(function (x) { knownFlash[x.time + x.content] = 1; });   // 追加的旧条目不闪
+      D.flash = { items: D.flash.items.concat(r.items), hasMore: r.hasMore };
+    } else D.flash = r;
+    renderFlash();
   }
-
-  // ---------- 时间轴 ----------
-  function renderTimeline() {
-    var main = $("#main"), t = D.tl;
-    if (!t) { main.innerHTML = '<div class="empty">加载中…</div>'; return; }
-
-    var now = bj(), today = t.today || now.slice(0, 10);
-    var rows = [];
-
-    // 今日数据（已公布 + 待公布）
-    (t.events || []).forEach(function (e) {
-      if (!e.time) return;
-      rows.push({ kind: "ev", t: e.time, e: e, past: e.actual != null });
-    });
-    // 快讯：只取最近 6 条，且只要今天的（避免时间轴被新闻淹没）
-    (t.flashes || []).filter(function (f) {
-      var ft = bj(new Date(f.time).getTime()).slice(0, 10);
-      return ft === today;
-    }).slice(0, 6).forEach(function (f) {
-      rows.push({ kind: "fl", t: bj(new Date(f.time).getTime()).replace("T", " ").slice(0, 16), f: f });
-    });
-    rows.sort(function (a, b) { return a.t < b.t ? -1 : a.t > b.t ? 1 : 0; });
-
-    var html = "", shownToday = false, shownFuture = false;
-    rows.forEach(function (r) {
-      var isFuture = r.t > now;
-      if (r.kind === "fl" && isFuture) return;                    // 快讯只放历史
-      if (isFuture && !shownFuture) { html += '<div class="daysep">接下来</div>'; shownFuture = true; }
-      if (!isFuture && !shownToday) { html += '<div class="daysep">今天</div>'; shownToday = true; }
-      html += renderRow(r, now, isFuture);
-    });
-
-    // 现在这一刻
-    var q = t.quote;
-    if (q && !q.pending) {
-      html += '<div class="row now"><span class="stamp num">' + now.slice(11, 16) + '</span>' +
-        '<div class="body"><div class="qx"><span class="n ' + cls(q.change) + '">' + num(q.price, q.decimals) + "</span>" +
-        '<span class="d ' + cls(q.changePercent) + '">' + arrow(q.changePercent) + pct(q.changePercent) + "</span>" +
-        '<span class="why">现价 · ' + (t.quoteSource === "sina" ? "新浪" : "jin10") + "</span></div></div></div>";
-    }
-
-    if (!t.hasJin10) {
-      html += '<div class="gate">财经日历与快讯需要 jin10 Key。' +
-        '<a id="go-set">填写 Key</a> 后这里会按时间顺序列出数据与新闻。</div>';
-    }
-
-    if (!rows.length && (q.pending || !q.price)) html = '<div class="empty">暂无数据</div>';
-    main.innerHTML = '<div class="axis">' + html + "</div>";
-    var gs = $("#go-set"); if (gs) gs.onclick = function () { go("settings"); };
-  }
-
-  function renderRow(r, now, isFuture) {
-    var stamp = '<span class="stamp num">' + esc(r.t.slice(11, 16)) + "</span>";
-    if (r.kind === "fl") {
-      var f = r.f;
-      return '<div class="row">' + stamp + '<div class="body"><div class="fl' + (f.important ? " imp" : "") + '">' +
-        esc(f.content).slice(0, 110) + "</div></div></div>";
-    }
-    var e = r.e, pending = e.actual == null;
-    var vals = [];
-    if (!pending) vals.push("公布 <b>" + esc(e.actual) + "</b>");
-    vals.push("预期 " + esc(e.consensus ?? "--"));
-    vals.push("前值 " + esc(e.previous ?? "--"));
-    var impact = e.impact ? '<span class="' + (e.impact === "利多" ? "up" : e.impact === "利空" ? "down" : "") + '">' + esc(e.impact) + "</span>" : "";
-    var cd = pending ? '<span class="cd">' + countdown(bjMs(e.time)) + "</span>" : "";
-    return '<div class="row' + (pending ? " future" : "") + '">' + stamp + '<div class="body">' +
-      '<div class="ev' + (pending ? " pending" : "") + '">' +
-        '<div class="ti">' + esc(e.title) + '<span class="st">' + stars(e.star) + "</span></div>" +
-        '<div class="vals">' + vals.join("") + impact + cd + "</div>" +
-      "</div></div></div>";
+  var searchTimer = null;
+  function flashPane() {
+    $("#main").innerHTML =
+      '<section id="p-flash"><div class="fbar"><label class="search">' + ICON.search + '<input id="flash-kw" placeholder="搜索快讯，如 黄金、美联储" value="' + esc(S.flashKw) + '"></label>' +
+      '<button class="sw' + (S.flashImportant ? " on" : "") + '" id="flash-imp">仅重磅</button></div><div id="flash-list"></div></section>';
+    var inp = $("#flash-kw");
+    inp.oninput = function () {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(function () {
+        S.flashKw = inp.value.trim(); persist();
+        D.flash = null; D.flashSeen = 0; knownFlash = {}; flashSig = "";
+        loadFlash(false);
+      }, 350);
+    };
+    $("#flash-imp").onclick = function () { S.flashImportant = !S.flashImportant; persist(); this.classList.toggle("on", S.flashImportant); renderFlash(); };
+    renderFlash(); loadFlash(false);
   }
 
   // ---------- 设置 ----------
-  function renderSettings() {
+  function settingsPane() {
     var st = D.settings || { watchlist: [], chip: "", refresh_sec: 30, codes: [] };
     var codes = st.codes || [];
-    var t = D.tl;
-    var srcRows = (t && t.sources || []).map(function (s) {
-      var off = s.disabledUntil && s.disabledUntil > Date.now();
-      return '<div class="srcrow"><span class="nm">' + esc(s.name) + '</span>' +
-        '<span class="cap">' + esc(s.capabilities.join(" · ")) + "</span>" +
-        '<span class="grow" style="flex:1"></span>' +
-        '<span class="muted" style="font-size:10.5px">' + (off ? "今日额度用尽" : "可用") + "</span></div>";
-    }).join("");
+    var chipOpts = st.watchlist.indexOf(st.chip) >= 0 ? st.watchlist : st.watchlist.concat(st.chip);
     $("#main").innerHTML =
-      '<div class="set">' +
-        '<div class="card"><h2>数据源</h2>' +
-          '<div class="state"><span class="dot ' + (t && t.hasJin10 ? (t.error ? "bad" : "ok") : "") + '"></span><span>' +
-            (t && t.hasJin10 ? "jin10 已配置 " + esc(st.key_hint || "") : "未配置 jin10 Key（行情仍可用）") + "</span></div>" +
-          '<div class="row2"><input class="inp" id="key" type="password" placeholder="粘贴 jin10 Token（sk-…）" autocomplete="off">' +
-            '<button class="btn" id="key-save" disabled>保存</button></div>' +
-          '<div class="hint">还没有 Token？到 <button class="link" id="get-token">mcp.jin10.com/app</button> 申请（需登录金十账号）</div>' +
-          (srcRows ? '<div class="srcs" style="margin-top:10px;padding-top:9px;border-top:1px dashed var(--border)">' + srcRows + "</div>" : "") +
-        "</div>" +
-        '<div class="card"><h2>输入框状态位</h2><div class="row2"><select class="inp" id="chip">' +
-          chipOpts(st).map(function (c) { var n = codes.find(function (x) { return x.code === c; }); return '<option value="' + esc(c) + '"' + (c === st.chip ? " selected" : "") + ">" + esc(n ? n.name : c) + "</option>"; }).join("") +
-          '</select></div></div>' +
-        '<div class="card"><h2>自选品种</h2><div class="chips" id="wl">' +
-          st.watchlist.map(function (c) { var n = codes.find(function (x) { return x.code === c; }); return '<span class="chip">' + esc(n ? n.name : c) + "<b>" + esc(c) + '</b><button class="x" data-code="' + esc(c) + '" title="移除">' + ICONS.x + "</button></span>"; }).join("") +
-          '</div><div class="row2" style="margin-top:8px"><select class="inp" id="wl-add"><option value="">添加品种…</option>' +
+      '<section id="p-settings" class="set">' +
+        '<article class="card"><h2>数据源</h2><div class="state"><span class="dot ' + (D.snap && D.snap.hasJin10 ? (D.snap.error ? "bad" : "ok") : "") + '"></span><span>' +
+          (D.snap && D.snap.quota ? "今日额度已用完，缓存数据仍可查看"
+            : D.snap && D.snap.hasJin10 ? "已配置 " + esc(st.key_hint || "")
+            : "尚未配置 jin10 API Key") + '</span></div>' +
+          '<div class="row"><input class="inp" id="key" type="password" placeholder="粘贴 Bearer Token（sk-…）" autocomplete="off"><button class="btn" id="key-save" disabled>保存</button></div>' +
+          '<div class="row hint"><span class="cd">还没有 Token？到金十开放平台申请（需登录金十账号）</span><button class="link" id="get-token">mcp.jin10.com/app</button></div></article>' +
+        '<article class="card"><h2>输入框状态位</h2><div class="row"><select class="inp" id="chip">' +
+          chipOpts.map(function (c) { var n = codes.find(function (x) { return x.code === c; }); return '<option value="' + esc(c) + '"' + (c === st.chip ? " selected" : "") + ">" + esc(n ? n.name : c) + "（" + esc(c) + "）</option>"; }).join("") +
+          "</select><span class=\"cd\">显示在对话输入框下方，悬停可看全部自选</span></div></article>" +
+        '<article class="card"><h2>自选品种</h2><div class="chips" id="wl">' +
+          st.watchlist.map(function (c) { var n = codes.find(function (x) { return x.code === c; }); return '<span class="chip">' + esc(n ? n.name : c) + "<b>" + esc(c) + '</b><button class="x" data-code="' + esc(c) + '" title="移除">' + ICON.x + "</button></span>"; }).join("") +
+          '</div><div class="row"><select class="inp" id="wl-add"><option value="">添加品种…</option>' +
           codes.filter(function (c) { return st.watchlist.indexOf(c.code) < 0; }).map(function (c) { return '<option value="' + esc(c.code) + '">' + esc(c.name) + "（" + esc(c.code) + "）</option>"; }).join("") +
-          "</select></div></div>" +
-        '<div class="card"><h2>刷新间隔</h2><div class="seg" id="rate">' +
-          [15, 30, 60, 120].map(function (s) { return '<button data-s="' + s + '"' + (s === st.refresh_sec ? ' class="on"' : "") + ">" + s + " 秒</button>"; }).join("") +
-          '</div><div class="hint">行情走免费源，刷新不消耗额度。日历每天更新一次，快讯每 30 分钟一次。</div></div>' +
-      "</div>";
-
+          '</select></div></article>' +
+        '<article class="card"><h2>刷新间隔</h2><div class="seg small" id="rate">' +
+          [15, 30, 60, 120].map(function (s) { return '<button data-s="' + s + '"' + (s === st.refresh_sec ? ' class="on"' : "") + ">" + s + " 秒</button>"; }).join("") + "</div></article>" +
+      "</section>";
     var key = $("#key"), saveBtn = $("#key-save");
     var apply = $("#get-token");
     if (apply) apply.onclick = function () {
@@ -431,12 +711,10 @@
     key.oninput = function () { saveBtn.disabled = !key.value.trim(); };
     key.onkeydown = function (e) { if (e.key === "Enter" && key.value.trim()) saveKey(); };
     saveBtn.onclick = saveKey;
-    $("#chip").onchange = function () { saveSettings({ chip: this.value }); };
-    $$("#wl .x").forEach(function (b) {
-      b.onclick = function () { saveSettings({ watchlist: st.watchlist.filter(function (c) { return c !== b.dataset.code; }) }); };
-    });
-    $("#wl-add").onchange = function () { if (this.value) saveSettings({ watchlist: st.watchlist.concat(this.value) }); };
-    $$("#rate button").forEach(function (b) { b.onclick = function () { saveSettings({ refresh_sec: +b.dataset.s }); }; });
+    $("#chip").onchange = async function () { await saveSettings({ chip: this.value }); };
+    $$("#wl .x").forEach(function (b) { b.onclick = async function () { await saveSettings({ watchlist: st.watchlist.filter(function (c) { return c !== b.dataset.code; }) }); }; });
+    $("#wl-add").onchange = async function () { if (this.value) await saveSettings({ watchlist: st.watchlist.concat(this.value) }); };
+    $$("#rate button").forEach(function (b) { b.onclick = async function () { await saveSettings({ refresh_sec: +b.dataset.s }); }; });
 
     async function saveKey() {
       saveBtn.disabled = true; saveBtn.textContent = "验证中…";
@@ -444,67 +722,66 @@
       saveBtn.textContent = "保存";
     }
     async function saveSettings(patch) {
-      var r = await call("settings_set", patch, "set");
+      var r = await call("settings_set", patch, "set-save");
       if (!r) return;
       if (!r.ok) return toast(r.error || "保存失败");
       D.settings = await call("settings_get", {}, "set-get");
       if (patch.api_key != null) {
-        await pull();
-        toast(r.error ? "Key 已保存，但连接失败" : "Key 已验证并保存");
+        D.cal = null; D.flash = null; calSig = ""; flashSig = "";
+        D.snap = await call("snapshot", {}, "snap");
+        toast(r.error ? "Key 已保存，但连接失败" : patch.api_key ? "Key 已验证并保存" : "已清除 Key");
       } else toast("已保存");
-      if (S.tab === "settings") renderSettings();
+      renderLive(); renderNotice();
+      if (S.tab === "settings") settingsPane();
     }
-  }
-  function chipOpts(st) {
-    return st.watchlist.indexOf(st.chip) >= 0 ? st.watchlist : st.watchlist.concat(st.chip);
   }
 
   // ---------- 切换与刷新 ----------
   function go(tab) {
     S.tab = tab; persist();
-    $("#gear").classList.toggle("focused", tab === "settings");
-    if (tab === "settings") { renderSettings(); }
-    else { pull(); }
+    $$("#tabs button").forEach(function (b) { b.classList.toggle("on", b.dataset.tab === tab); });
+    $("#gear").classList.toggle("on", tab === "settings");
+    if (tab === "quotes") { quotesPane(); loadChart(); loadCalendar(); }
+    else if (tab === "calendar") { calendarPane(); loadCalendar(); }
+    else if (tab === "flash") { flashPane(); }
+    else if (tab === "settings") { settingsPane(); }
   }
   async function pull() {
-    var t = await call("timeline", { code: S.code || undefined }, "tl");
-    if (!t) return;
-    D.tl = t; S.code = t.code;
-    renderHead(); renderTimeline();
+    var s = await call("snapshot", {}, "snap");
+    if (!s) return;
+    D.snap = s;
+    var codes = s.quotes.map(function (q) { return q.code; });
+    if (codes.indexOf(S.selected) < 0) S.selected = codes.indexOf(s.chip) >= 0 ? s.chip : codes[0] || S.selected;
+    renderLive(); renderNotice();
+    if (S.tab === "quotes") { renderTicker(); loadChart(); loadCalendar(); }
+    else if (S.tab === "calendar") { loadCalendar(); }
+    else if (S.tab === "flash") { loadFlash(false); }
   }
 
-  $("#gear").innerHTML = ICONS.gear;
-  $("#refresh").innerHTML = ICONS.refresh;
-  $$("#main").forEach(function () {});
-  $("#gear").onclick = function () { go(S.tab === "settings" ? "timeline" : "settings"); };
-  $("#refresh").onclick = function () { pull(); toast("已刷新"); };
-  $("#ask").innerHTML = ICONS.ai + "让 AI 解读";
-  $("#ask").onclick = function () {
-    var t = D.tl; if (!t || !t.quote || t.quote.pending) return toast("暂无行情");
-    var q = t.quote;
-    var prompt = "请基于金十数据解读 " + (q.name || q.code) + "（" + q.code + "）短线走势：现价 " + num(q.price, q.decimals) +
-      "，日内 " + (q.change > 0 ? "+" : "") + num(q.change, q.decimals) + "（" + pct(q.changePercent) + "），区间 " +
-      num(q.low, q.decimals) + "—" + num(q.high, q.decimals) +
-      "。结合最近快讯与未来 24 小时的重磅数据（星级≥4），指出需关注的价位与风险。";
-    z.sendFollowUpMessage({ prompt: prompt, structuredContent: { source: "jin10-market", code: q.code, price: q.price, changePercent: q.changePercent } })
-      .then(function () { toast("已发送到对话"); })
-      .catch(function () { toast("当前视图无法发送"); });
-  };
-
-  setInterval(function () { if (S.tab !== "settings") pull(); }, 30000);
+  $("#gear").innerHTML = ICON.gear;
+  $("#gear").onclick = function () { go(S.tab === "settings" ? "quotes" : "settings"); };
+  $$("#tabs button").forEach(function (b) { b.onclick = function () { go(b.dataset.tab); }; });
+  $("#notice").addEventListener("click", function (e) { var b = e.target.closest("[data-go]"); if (b) go(b.dataset.go); });
+  setInterval(function () {
+    // 倒计时与"临近"状态随时间变化
+    if (S.tab === "quotes") renderSide();
+    else if (S.tab === "calendar") { renderCalendar(); }
+  }, 30000);
 
   z.ready().then(async function () {
     applyTheme(z.hostContext);
     z.subscribe(applyTheme);
     var saved = z.widgetState;
-    if (saved && saved.code) S.code = saved.code;
-    if (saved && saved.tab === "settings") S.tab = "timeline";
+    if (saved) for (var k in S) if (saved[k] !== undefined) S[k] = saved[k];
+    if (!RANGES.some(function (r) { return r[0] === S.minutes; })) S.minutes = 60;
     D.settings = await call("settings_get", {}, "set-get");
-    await pull();
+    go(S.tab === "settings" ? "quotes" : S.tab);
     z.onResourceUpdated(function (uri) { if (!uri || uri === STATE_URI) pull(); });
     if (z.subscribeResource) z.subscribeResource(STATE_URI).catch(function () {});
+    await pull();
   }).catch(function (e) {
-    $("#main").innerHTML = '<div class="empty">无法连接扩展宿主：' + esc(e && e.message ? e.message : e) + "</div>";
+    $("#main").innerHTML = '<div class="empty">无法连接到扩展宿主：' + esc(e && e.message ? e.message : e) + "</div>";
+    renderLive();
   });
 })();
 </script>
